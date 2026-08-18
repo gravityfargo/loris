@@ -1,0 +1,40 @@
+[project]
+name = "loris"
+version = "3.2.1"
+description = "IIIF Image API 2.0 Level 2 compliant Image Server"
+readme = "README.md"
+license = "BSD-2-Clause"
+authors = [{ name = "Jon Stroop", email = "jpstroop@gmail.com" }]
+maintainers = [{ name = "Nathan Price", email = "nathan@modernleft.org" }]
+requires-python = ">=3.8"
+dependencies = [
+    "attrs==20.2.0",
+    "configobj==5.0.0",
+    "cryptography==2.3",
+    "idna==2.6",
+    "netaddr==0.7.19",
+    "pillow==6.2.0",
+    "pyjwt==1.5.3",
+    "requests==2.20.0",
+    "werkzeug==0.15.3",
+]
+
+[project.urls]
+Homepage = "https://github.com/loris-imageserver/loris"
+
+[project.scripts]
+loris = "loris:main"
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "coverage==4.4.1",
+    "flake8==3.8.4",
+    "hypothesis==5.37.1",
+    "pytest>=4.3",
+    "pytest-cov==2.5.1",
+    "responses==0.3.0",
+]
