@@ -1,6 +1,7 @@
+import contextlib
 import json
 
-from bottle import Bottle, abort, auth_basic, parse_auth, redirect, request, response, run
+from bottle import Bottle, LocalResponse, abort, auth_basic, parse_auth, redirect, request, response, run
 from bottle import debug as set_debug
 
 try:
@@ -13,12 +14,10 @@ except ImportError:
 
 from urlparse import urlparse
 
-try:
+# The IP authentication class just won't work without this
+# but others will be fine
+with contextlib.suppress(ImportError):
     from netaddr import IPAddress, IPNetwork
-except ImportError:
-    # The IP authentication class just won't work without this
-    # but others will be fine
-    pass
 
 import base64
 import datetime
@@ -33,16 +32,16 @@ from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 
 class AuthApp:
-    def __init__(
+    def __init__(  # noqa: PLR0917
         self,
-        cookie_secret,
-        token_secret,
-        salt,
-        name="iiif_access_cookie",
-        cookie_domain="",
-        cookie_path="",
-        is_https=True,
-    ):
+        cookie_secret: str,
+        token_secret: str,
+        salt: str,
+        name: str = "iiif_access_cookie",
+        cookie_domain: str = "",
+        cookie_path: str = "",
+        is_https: bool = True,
+    ) -> None:
         self.AUTH_URL_LOGIN = "login"
         self.AUTH_URL_COOKIE = "cookie"
         self.AUTH_URL_TOKEN = "token"
@@ -56,7 +55,7 @@ class AuthApp:
             self, cookie_secret, token_secret, salt, name, cookie_domain, cookie_path, is_https
         )
 
-    def send(self, data, status=200, ct="text/plain"):
+    def send(self, data: str, status: int = 200, ct: str = "text/plain") -> str:
         response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "GET,OPTIONS"
         response.headers["Access-Control-Allow-Headers"] = "Origin, Accept, Authorization"
@@ -64,10 +63,10 @@ class AuthApp:
         response.status = status
         return data
 
-    def not_implemented(self):
+    def not_implemented(self) -> None:
         abort(501)
 
-    def dispatch_views(self):
+    def dispatch_views(self) -> None:
         # Handle getting user to log in
         self.app.route(f"/{self.AUTH_URL_LOGIN}", ["GET"], getattr(self.handler, "login", self.not_implemented))
 
@@ -82,7 +81,7 @@ class AuthApp:
         if self.AUTH_URL_LOGOUT:
             self.app.route(f"/{self.AUTH_URL_LOGOUT}", ["GET"], getattr(self.handler, "logout", self.not_implemented))
 
-    def get_bottle_app(self):
+    def get_bottle_app(self) -> Bottle:
         """Returns bottle instance"""
         self.app = Bottle()
         self.dispatch_views()
@@ -90,17 +89,17 @@ class AuthApp:
 
 
 class AuthNHandler:
-    def __init__(
+    def __init__(  # noqa: PLR0917
         self,
-        app,
-        cookie_secret,
-        token_secret,
-        salt,
-        name="iiif_access_cookie",
-        cookie_domain="",
-        cookie_path="/",
-        is_https=True,
-    ):
+        app: AuthApp,
+        cookie_secret: str,
+        token_secret: str,
+        salt: str,
+        name: str = "iiif_access_cookie",
+        cookie_domain: str = "",
+        cookie_path: str = "/",
+        is_https: bool = True,
+    ) -> None:
         self.application = app
         self.cookie_name = name
         self.cookie_domain = cookie_domain
@@ -115,13 +114,13 @@ class AuthNHandler:
         self.token_iss = ""
         self.token_aud = ""
 
-    def kdf(self):
+    def kdf(self) -> PBKDF2HMAC:
         return PBKDF2HMAC(
             algorithm=hashes.SHA256(), length=32, salt=self.salt, iterations=100000, backend=default_backend()
         )
 
     @staticmethod
-    def basic_origin(origin):
+    def basic_origin(origin: str) -> str:
         ccslds = ["co", "org", "com", "net", "ac", "edu", "gov", "mil", "or", "gen", "govt", "school", "sch"]
         if not origin.startswith("http"):
             origin = "http://" + origin
@@ -142,7 +141,7 @@ class AuthNHandler:
             secret = domain[0]
         return secret
 
-    def set_cookie(self, value, origin, response):
+    def set_cookie(self, value: dict, origin: str, response: LocalResponse) -> None:
         # Reduce to public suffix
         origin = self.basic_origin(origin)
         # Append to our internal secret
@@ -169,18 +168,18 @@ class AuthNHandler:
         else:
             response.set_cookie(self.cookie_name, value, max_age=self.cookie_expiresIn, httponly=True)
 
-    def token_extra(self):
+    def token_extra(self) -> dict:
         return {}
 
-    def cookie_to_token(self, cookie):
+    def cookie_to_token(self, cookie: dict) -> dict:
         # this is okay, so long as the encryption keys are different
         return cookie
 
-    def token(self):
+    def token(self) -> str:
         # This is the second step -- client requests a token to send to info.json
         # We're going to just copy it from our cookie.
         # postMessage request to get the token to send to info.json in Auth'z header
-        msgId = request.query.get("messageId", "")
+        msg_id = request.query.get("messageId", "")
         origin = request.query.get("origin", "*")
         borigin = self.basic_origin(origin)
 
@@ -225,33 +224,33 @@ class AuthNHandler:
                 value = fern.encrypt(token)
             data = {"accessToken": value, "expiresIn": self.token_expiresIn}
 
-        if msgId:
-            data["messageId"] = msgId
-            dataStr = json.dumps(data)
+        if msg_id:
+            data["messageId"] = msg_id
+            data_str = json.dumps(data)
             html = f"""<html><body><script>
-window.parent.postMessage({dataStr}, '{origin}');
+window.parent.postMessage({data_str}, '{origin}');
 </script></body></html>"""
             return self.application.send(html, ct="text/html")
-        dataStr = json.dumps(data)
-        return self.application.send(dataStr, ct="application/json")
+        data_str = json.dumps(data)
+        return self.application.send(data_str, ct="application/json")
 
-    def logout(self):
+    def logout(self) -> str:
         response.delete_cookie(self.cookie_name, domain=self.cookie_domain, path=self.cookie_path)
         response["Access-Control-Allow-Origin"] = "*"
         return self.application.send("<html><script>window.close();</script></html>", status=401, ct="text/html")
 
 
 class BasicAuthHandler(AuthNHandler):
-    def check_basic_auth(self, password):
+    def check_basic_auth(self, password: str) -> bool:
         # Re-implement me to do actual user/password checking
         return self == password
 
     @auth_basic(check_basic_auth)
-    def login(self):
+    def login(self) -> None:
         origin = request.query.get("origin", "*")
         redirect(f"cookie?origin={origin}")
 
-    def cookie(self):
+    def cookie(self) -> str:
         auth = request.headers.get("Authorization")
         if not auth:
             return self.application.send(
@@ -270,23 +269,23 @@ class BasicAuthHandler(AuthNHandler):
 
 
 class IPRangeHandler(AuthNHandler):
-    def __init__(
+    def __init__(  # noqa: PLR0917
         self,
-        app,
-        cookie_secret,
-        token_secret,
-        salt,
-        name="iiif_access_cookie",
-        cookie_domain="",
-        cookie_path="",
-        is_https=True,
-    ):
+        app: AuthApp,
+        cookie_secret: str,
+        token_secret: str,
+        salt: str,
+        name: str = "iiif_access_cookie",
+        cookie_domain: str = "",
+        cookie_path: str = "",
+        is_https: bool = True,
+    ) -> None:
         super().__init__(app, cookie_secret, token_secret, salt, name, cookie_domain, cookie_path, is_https)
 
         self.network = IPNetwork("10.0.0.0/16")
         self.exclude = [IPAddress("10.0.0.1")]
 
-    def login(self):
+    def login(self) -> str:
         # Check if IP of browser is acceptable
         reqip = IPAddress(request.environ.get("REMOTE_ADDR"))
         if reqip in self.network and reqip not in self.exclude:
@@ -302,17 +301,17 @@ class IPRangeHandler(AuthNHandler):
 
 
 class OAuthHandler(AuthNHandler):
-    def __init__(
+    def __init__(  # noqa: PLR0917
         self,
-        app,
-        cookie_secret,
-        token_secret,
-        salt,
-        name="iiif_access_cookie",
-        cookie_domain="",
-        cookie_path="",
-        is_https=True,
-    ):
+        app: AuthApp,
+        cookie_secret: str,
+        token_secret: str,
+        salt: str,
+        name: str = "iiif_access_cookie",
+        cookie_domain: str = "",
+        cookie_path: str = "",
+        is_https: bool = True,
+    ) -> None:
         super().__init__(app, cookie_secret, token_secret, salt, name, cookie_domain, cookie_path, is_https)
 
         self.GOOGLE_API_CLIENT_ID = ""
@@ -322,7 +321,7 @@ class OAuthHandler(AuthNHandler):
         self.GOOGLE_API_SCOPE = "https://www.googleapis.com/auth/userinfo.email"
         self.GOOGLE_API_URL = "https://www.googleapis.com/oauth2/v1/"
 
-    def _get_token(self):
+    def _get_token(self) -> dict:
         params = {
             "code": request.query.get("code"),
             "client_id": self.GOOGLE_API_CLIENT_ID,
@@ -335,7 +334,7 @@ class OAuthHandler(AuthNHandler):
         req = Request(url, payload)
         return json.loads(urlopen(req).read())
 
-    def _get_data(self, response):
+    def _get_data(self, response: dict) -> dict:
         params = {
             "access_token": response["access_token"],
         }
@@ -344,7 +343,7 @@ class OAuthHandler(AuthNHandler):
         req = Request(url)  # must be GET
         return json.loads(urlopen(req).read())
 
-    def login(self):
+    def login(self) -> None:
         # OAuth starts here. This will redirect User to Google to authenticate
         request.query.get("origin", "*")
         params = {
@@ -358,7 +357,7 @@ class OAuthHandler(AuthNHandler):
         response["Access-Control-Allow-Origin"] = "*"
         redirect(url)
 
-    def cookie(self):
+    def cookie(self) -> str:
         # OAuth ends up back here from Google. This sets a cookie and closes window
         # to trigger next step
         origin = request.query.get("state", "")
@@ -372,7 +371,7 @@ class OAuthHandler(AuthNHandler):
         return self.application.send("<html><script>window.close();</script></html>", ct="text/html")
 
 
-def main():
+def main() -> None:
     host = "localhost"
     port = 8000
     # These are the test keys, replace with real ones!

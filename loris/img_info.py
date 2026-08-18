@@ -1,10 +1,14 @@
+from __future__ import annotations
+
 import json
 import os
 from collections import OrderedDict
 from datetime import datetime
 from logging import getLogger
 from math import ceil
+from pathlib import Path
 from threading import Lock
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 import attr
@@ -13,7 +17,10 @@ from PIL import Image
 from loris.constants import COMPLIANCE, CONTEXT, OPTIONAL_FEATURES, PROTOCOL
 from loris.identifiers import CacheNamer
 from loris.jp2_extractor import JP2ExtractionError, JP2Extractor
-from loris.loris_exception import ImageInfoException
+from loris.loris_exception import ImageInfoError
+
+if TYPE_CHECKING:
+    from loris.webapp import Loris
 
 logger = getLogger(__name__)
 
@@ -44,7 +51,7 @@ class Profile:
 
 
 class EnhancedJSONEncoder(json.JSONEncoder):
-    def default(self, obj):
+    def default(self, obj: object) -> object:
         if isinstance(obj, Profile):
             # We only include the description in the JSON output if it's
             # non-empty.
@@ -97,17 +104,17 @@ class ImageInfo(JP2Extractor):
         "auth_rules",
     )
 
-    def __init__(
+    def __init__(  # noqa: PLR0917
         self,
-        app=None,
-        service=None,
-        attribution=None,
-        license=None,
-        logo=None,
-        src_img_fp="",
-        src_format="",
-        auth_rules=None,
-    ):
+        app: Loris | None = None,
+        service: dict | None = None,
+        attribution: str | None = None,
+        license: str | None = None,
+        logo: dict | None = None,
+        src_img_fp: str = "",
+        src_format: str = "",
+        auth_rules: dict | None = None,
+    ) -> None:
         self.src_img_fp = src_img_fp
         self.src_format = src_format
         self.attribution = attribution
@@ -121,12 +128,12 @@ class ImageInfo(JP2Extractor):
             try:
                 formats = app.transformers[src_format].target_formats
             except KeyError:
-                raise ImageInfoException(f"Didn't get a source format, or at least one we recognize ({src_format!r}).")
+                raise ImageInfoError(f"Didn't get a source format, or at least one we recognize ({src_format!r}).")
             # Finish setting up the info from the image file
             self.from_image_file(formats, app.max_size_above_full)
 
     @classmethod
-    def from_json_fp(cls, path):
+    def from_json_fp(cls, path: str) -> ImageInfo:
         """Contruct an instance from an existing file.
 
         Args:
@@ -135,11 +142,11 @@ class ImageInfo(JP2Extractor):
         Raises:
             Exception
         """
-        with open(path) as f:
+        with Path(path).open() as f:
             return cls.from_json(f.read())
 
     @staticmethod
-    def from_json(json_string):
+    def from_json(json_string: str) -> ImageInfo:
         """Construct an instance from a JSON string.
 
         Args:
@@ -168,7 +175,7 @@ class ImageInfo(JP2Extractor):
 
         return new_inst
 
-    def from_image_file(self, formats=[], max_size_above_full=200):
+    def from_image_file(self, formats: list[str] = [], max_size_above_full: int = 200) -> ImageInfo:
         """
         Args:
             ident (str): The URI for the image.
@@ -194,11 +201,11 @@ class ImageInfo(JP2Extractor):
         elif self.src_format in ("jpg", "tif", "png"):
             self._extract_with_pillow(self.src_img_fp)
         else:
-            raise ImageInfoException(f"Didn't get a source format, or at least one we recognize ({self.src_format!r}).")
+            raise ImageInfoError(f"Didn't get a source format, or at least one we recognize ({self.src_format!r}).")
         # in case of ii = ImageInfo().from_image_file()
         return self
 
-    def _extract_with_pillow(self, fp) -> None:
+    def _extract_with_pillow(self, fp: str) -> None:
         logger.debug("Extracting info from file with Pillow.")
         im = Image.open(fp)
         self.width, self.height = im.size
@@ -207,27 +214,27 @@ class ImageInfo(JP2Extractor):
         self.profile.description["qualities"] = PIL_MODES_TO_QUALITIES[im.mode]
         self.sizes = []
 
-    def _from_jp2(self, fp) -> None:
+    def _from_jp2(self, fp: str) -> None:
         """Get info about a JP2."""
         logger.debug(f"Extracting info from JP2 file: {fp}")
         self.profile.description["qualities"] = ["default", "bitonal"]
 
-        with open(fp, "rb") as jp2:
+        with Path(fp).open("rb") as jp2:
             try:
                 self.extract_jp2(jp2)
             except JP2ExtractionError as err:
                 logger.warning("Error extracting JP2 %s: %r", fp, str(err))
-                raise ImageInfoException("Invalid JP2 file")
+                raise ImageInfoError("Invalid JP2 file")
 
-    def sizes_for_scales(self, scales):
+    def sizes_for_scales(self, scales: list[int]) -> list[tuple[int, int]]:
         fn = ImageInfo.scale_dim
         return [(fn(self.width, sf), fn(self.height, sf)) for sf in scales]
 
     @staticmethod
-    def scale_dim(dim_len, scale):
+    def scale_dim(dim_len: int, scale: int) -> int:
         return int(ceil(dim_len * 1.0 / scale))
 
-    def _get_iiif_info(self):
+    def _get_iiif_info(self) -> dict:
         d = {}
         d["@context"] = CONTEXT
         d["profile"] = self.profile
@@ -246,14 +253,14 @@ class ImageInfo(JP2Extractor):
             d["license"] = self.license
         return d
 
-    def to_iiif_json(self, base_uri):
+    def to_iiif_json(self, base_uri: str) -> str:
         """returns only IIIF info (not Loris-specific info like src_format)"""
         d = self._get_iiif_info()
         d["@id"] = base_uri
         d["protocol"] = PROTOCOL
         return json.dumps(d, cls=EnhancedJSONEncoder)
 
-    def to_full_info_json(self):
+    def to_full_info_json(self) -> str:
         """creates the info JSON that gets cached in the InfoCache"""
         d = self._get_iiif_info()
         d["_src_img_fp"] = self.src_img_fp
@@ -283,7 +290,7 @@ class InfoCache:
 
     __slots__ = ("root", "size", "_dict", "_lock")
 
-    def __init__(self, root, size=500):
+    def __init__(self, root: str, size: int = 500) -> None:
         """
         Args:
             root (str):
@@ -297,17 +304,17 @@ class InfoCache:
         # to separate HTTP and HTTPS
         self._lock = Lock()
 
-    def _get_ident_dir_path(self, ident):
+    def _get_ident_dir_path(self, ident: str) -> str:
         ident = unquote(ident)
-        return os.path.join(self.root, CacheNamer.cache_directory_name(ident=ident), ident)
+        return str(Path(self.root) / CacheNamer.cache_directory_name(ident=ident) / ident)
 
-    def _get_info_fp(self, ident):
-        return os.path.join(self._get_ident_dir_path(ident), "info.json")
+    def _get_info_fp(self, ident: str) -> str:
+        return str(Path(self._get_ident_dir_path(ident)) / "info.json")
 
-    def _get_color_profile_fp(self, ident):
-        return os.path.join(self._get_ident_dir_path(ident), "profile.icc")
+    def _get_color_profile_fp(self, ident: str) -> str:
+        return str(Path(self._get_ident_dir_path(ident)) / "profile.icc")
 
-    def get(self, ident):
+    def get(self, ident: str) -> tuple[ImageInfo, datetime] | None:
         """
         Returns:
             ImageInfo if it is in the cache, else None
@@ -317,18 +324,18 @@ class InfoCache:
             info_and_lastmod = self._dict.get(ident)
         if info_and_lastmod is None:
             info_fp = self._get_info_fp(ident)
-            if os.path.exists(info_fp):
+            if Path(info_fp).exists():
                 # from fs
                 info = ImageInfo.from_json_fp(info_fp)
 
                 icc_fp = self._get_color_profile_fp(ident)
-                if os.path.exists(icc_fp):
-                    with open(icc_fp, "rb") as f:
+                if Path(icc_fp).exists():
+                    with Path(icc_fp).open("rb") as f:
                         info.color_profile_bytes = f.read()
                 else:
                     info.color_profile_bytes = None
 
-                lastmod = datetime.utcfromtimestamp(os.path.getmtime(info_fp))
+                lastmod = datetime.utcfromtimestamp(Path(info_fp).stat().st_mtime)
                 info_and_lastmod = (info, lastmod)
                 # into mem:
                 self.__setitem__(ident, info, _to_fs=False)
@@ -336,40 +343,40 @@ class InfoCache:
         # If a source image is referred to in a cached info.json, check that it exists on disk.
         if info_and_lastmod:
             info = info_and_lastmod[0]
-            if info.src_img_fp and not os.path.exists(info.src_img_fp):
+            if info.src_img_fp and not Path(info.src_img_fp).exists():
                 logger.warning(f"{ident} cached info references src image which doesn't exist: {info.src_img_fp}")
                 return None
 
         return info_and_lastmod
 
-    def has_key(self, ident):
-        return os.path.exists(self._get_info_fp(ident))
+    def has_key(self, ident: str) -> bool:
+        return Path(self._get_info_fp(ident)).exists()
 
-    def __contains__(self, ident):
+    def __contains__(self, ident: str) -> bool:
         return self.has_key(ident)
 
-    def __getitem__(self, ident):
+    def __getitem__(self, ident: str) -> tuple[ImageInfo, datetime]:
         info_lastmod = self.get(ident)
         if info_lastmod is None:
             raise KeyError
         return info_lastmod
 
-    def __setitem__(self, ident, info, _to_fs=True):
+    def __setitem__(self, ident: str, info: ImageInfo, _to_fs: bool = True) -> None:
         info_fp = self._get_info_fp(ident)
         if _to_fs:
             # to fs
             logger.debug("ident passed to __setitem__: %s", ident)
-            dp = os.path.dirname(info_fp)
-            os.makedirs(dp, exist_ok=True)
+            dp = str(Path(info_fp).parent)
+            Path(dp).mkdir(parents=True, exist_ok=True)
             logger.debug("Created %s", dp)
 
-            with open(info_fp, "w") as f:
+            with Path(info_fp).open("w") as f:
                 f.write(info.to_full_info_json())
             logger.debug("Created %s", info_fp)
 
             if info.color_profile_bytes:
                 icc_fp = self._get_color_profile_fp(ident)
-                with open(icc_fp, "wb") as f:
+                with Path(icc_fp).open("wb") as f:
                     f.write(info.color_profile_bytes)
                 logger.debug("Created %s", icc_fp)
 
@@ -379,24 +386,24 @@ class InfoCache:
         # aka, nothing outside of this class should be using
         # _to_fs=False
         if self.size > 0:
-            lastmod = datetime.utcfromtimestamp(os.path.getmtime(info_fp))
+            lastmod = datetime.utcfromtimestamp(Path(info_fp).stat().st_mtime)
             with self._lock:
                 self._dict[ident] = (info, lastmod)
                 while len(self._dict) > self.size:
                     self._dict.popitem(last=False)
 
-    def __delitem__(self, ident):
+    def __delitem__(self, ident: str) -> None:
         with self._lock:
             del self._dict[ident]
 
         info_fp = self._get_info_fp(ident)
-        os.unlink(info_fp)
+        Path(info_fp).unlink()
 
         icc_fp = self._get_color_profile_fp(ident)
-        if os.path.exists(icc_fp):
-            os.unlink(icc_fp)
+        if Path(icc_fp).exists():
+            Path(icc_fp).unlink()
 
-        os.removedirs(os.path.dirname(info_fp))
+        os.removedirs(Path(info_fp).parent)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._dict)

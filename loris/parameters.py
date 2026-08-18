@@ -5,12 +5,20 @@ The attributes of this class should make it possible to work with most imaging
 libraries without any further need to process the IIIF syntax.
 """
 
+from __future__ import annotations
+
 import re
 from decimal import Decimal
 from logging import getLogger
 from math import floor
+from typing import TYPE_CHECKING
 
-from loris.loris_exception import RequestException, SyntaxException
+from loris.loris_exception import IIIFSyntaxError, RequestError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from loris.img_info import ImageInfo
 
 logger = getLogger(__name__)
 
@@ -57,10 +65,10 @@ class RegionParameter:
         "image_info",
     )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.uri_value
 
-    def __init__(self, uri_value, image_info):
+    def __init__(self, uri_value: str, image_info: ImageInfo) -> None:
         """Parse the uri_value into the object.
 
         Args:
@@ -68,8 +76,8 @@ class RegionParameter:
             image_info (ImageInfo)
 
         Raises:
-            SyntaxException
-            RequestException
+            IIIFSyntaxError
+            RequestError
         """
         self.uri_value = uri_value
         self.image_info = image_info
@@ -125,15 +133,14 @@ class RegionParameter:
 
     def _check_for_oob_errors(self) -> None:
         if any(axis < 0 for axis in (self.pixel_x, self.pixel_y)):
-            raise RequestException(f"x and y region parameters must be 0 or greater ({self.uri_value}).")
+            raise RequestError(f"x and y region parameters must be 0 or greater ({self.uri_value}).")
         if self.decimal_x >= DECIMAL_ONE:
-            raise RequestException(
-                "Region x parameter is greater than the width of the image. Image width is %d" % self.image_info.width
+            raise RequestError(
+                f"Region x parameter is greater than the width of the image. Image width is {self.image_info.width}"
             )
         if self.decimal_y >= DECIMAL_ONE:
-            raise RequestException(
-                "Region y parameter is greater than the height of the image. "
-                "Image height is %d" % self.image_info.height
+            raise RequestError(
+                f"Region y parameter is greater than the height of the image. Image height is {self.image_info.height}"
             )
 
     def _populate_slots_for_full(self) -> None:
@@ -150,18 +157,18 @@ class RegionParameter:
     def _populate_slots_from_pct(self) -> None:
         """
         Raises:
-            SyntaxException
-            RequestException
+            IIIFSyntaxError
+            RequestError
         """
         # we convert these to pixels and update uri_value
         dimensions = [float(x) for x in self.uri_value.split(":")[1].split(",")]
 
         if len(dimensions) != 4:
-            raise SyntaxException("Exactly (4) coordinates must be supplied.")
+            raise IIIFSyntaxError("Exactly (4) coordinates must be supplied.")
         if any(n > 100.0 for n in dimensions):
-            raise RequestException("Region percentages must be less than or equal to 100.")
+            raise RequestError("Region percentages must be less than or equal to 100.")
         if any((n <= 0) for n in dimensions[2:]):
-            raise RequestException("Width and Height Percentages must be greater than 0.")
+            raise RequestError("Width and Height Percentages must be greater than 0.")
 
         # decimals
         self.decimal_x, self.decimal_y, self.decimal_w, self.decimal_h = [
@@ -174,11 +181,11 @@ class RegionParameter:
         self.pixel_w = int(floor(self.decimal_w * self.image_info.width))
         self.pixel_h = int(floor(self.decimal_h * self.image_info.height))
 
-    def _populate_slots_for_square(self):
+    def _populate_slots_for_square(self) -> None:
         """
         Raises:
-            RequestException
-            SyntaxException
+            RequestError
+            IIIFSyntaxError
         """
         # dimensions must be ints, for passing to _populate_slots_from_pixels
         if self.image_info.width > self.image_info.height:
@@ -189,15 +196,15 @@ class RegionParameter:
             dimensions = (0, offset, self.image_info.width, self.image_info.width)
         return self._populate_slots_from_pixels(dimensions)
 
-    def _pixel_dims_to_ints(self):
+    def _pixel_dims_to_ints(self) -> list[int]:
         dimensions = [int(d) for d in self.uri_value.split(",")]
         if any(n <= 0 for n in dimensions[2:]):
-            raise RequestException("Width and height must be greater than 0.")
+            raise RequestError("Width and height must be greater than 0.")
         if len(dimensions) != 4:
-            raise SyntaxException("Exactly (4) coordinates must be supplied.")
+            raise IIIFSyntaxError("Exactly (4) coordinates must be supplied.")
         return dimensions
 
-    def _populate_slots_from_pixels(self, dimensions) -> None:
+    def _populate_slots_from_pixels(self, dimensions: Sequence[int]) -> None:
         # pixels
         self.pixel_x, self.pixel_y, self.pixel_w, self.pixel_h = dimensions
         # decimals
@@ -207,7 +214,7 @@ class RegionParameter:
         self.decimal_h = Decimal(self.pixel_h) / Decimal(str(self.image_info.height))
 
     @staticmethod
-    def _mode_from_region_segment(region_segment, image_info):
+    def _mode_from_region_segment(region_segment: str, image_info: ImageInfo) -> str:
         """
         Get the mode of the request from the region segment.
 
@@ -216,7 +223,7 @@ class RegionParameter:
         Returns:
             PCT_MODE, FULL_MODE, SQUARE_MODE or PIXEL_MODE
         Raises:
-            SyntaxException if this can't be determined.
+            IIIFSyntaxError if this can't be determined.
         """
 
         if region_segment == FULL_MODE:
@@ -235,12 +242,12 @@ class RegionParameter:
             return FULL_MODE
         if all(n.isdigit() for n in comma_segments):
             return PIXEL_MODE
-        if region_segment.split(":")[0] == "pct":
+        if region_segment.split(":", maxsplit=1)[0] == "pct":
             return PCT_MODE
-        raise SyntaxException(f"Region syntax {region_segment!r} is not valid.")
+        raise IIIFSyntaxError(f"Region syntax {region_segment!r} is not valid.")
 
     @staticmethod
-    def _pct_to_decimal(n):
+    def _pct_to_decimal(n: float) -> Decimal:
         return Decimal(str(n)) / Decimal("100.0")
 
 
@@ -267,7 +274,7 @@ class SizeParameter:
 
     __slots__ = ("uri_value", "canonical_uri_value", "mode", "force_aspect", "w", "h")
 
-    def __init__(self, uri_value, region_parameter):
+    def __init__(self, uri_value: str, region_parameter: RegionParameter) -> None:
         """Parse the URI slice into an object.
 
         Args:
@@ -277,8 +284,8 @@ class SizeParameter:
                 The region parameter of the request.
 
         Raises:
-            SyntaxException
-            RequestException
+            IIIFSyntaxError
+            RequestError
         """
         self.uri_value = uri_value
         self.mode = SizeParameter.__mode_from_size_segment(self.uri_value)
@@ -295,20 +302,20 @@ class SizeParameter:
             elif self.mode == PIXEL_MODE:
                 self._populate_slots_from_pixels(region_parameter)
             else:  # pragma: no cover
-                assert False, f"Unrecognised mode: {self.mode!r}"
+                raise AssertionError(f"Unrecognised mode: {self.mode!r}")
 
             if self.force_aspect:
-                self.canonical_uri_value = "%d,%d" % (self.w, self.h)
+                self.canonical_uri_value = f"{self.w},{self.h}"
             else:
-                self.canonical_uri_value = "%d," % (self.w,)
+                self.canonical_uri_value = f"{self.w},"
 
             logger.debug("canonical uri_value for size: %s", self.canonical_uri_value)
             logger.debug("w %s", self.w)
             logger.debug("h %s", self.h)
             if any((dim <= 0 and dim is not None) for dim in (self.w, self.h)):
-                raise RequestException("Width and height must both be positive numbers.")
+                raise RequestError("Width and height must both be positive numbers.")
 
-    def _populate_slots_from_pct(self, region_parameter) -> None:
+    def _populate_slots_from_pct(self, region_parameter: RegionParameter) -> None:
         m = SizeParameter.PCT_MODE_REGEX.match(self.uri_value)
         assert m is not None
 
@@ -318,7 +325,7 @@ class SizeParameter:
         logger.debug("pct_decimal: %s", pct_decimal)
 
         if pct_decimal <= Decimal("0"):
-            raise RequestException(f"Percentage supplied is less than 0 ({self.uri_value!r}).")
+            raise RequestError(f"Percentage supplied is less than 0 ({self.uri_value!r}).")
 
         w_decimal = region_parameter.pixel_w * pct_decimal
         h_decimal = region_parameter.pixel_h * pct_decimal
@@ -334,7 +341,7 @@ class SizeParameter:
         else:
             self.h = int(h_decimal)
 
-    def _populate_slots_from_pixels(self, region_parameter) -> None:
+    def _populate_slots_from_pixels(self, region_parameter: RegionParameter) -> None:
         m = SizeParameter.PIXEL_MODE_REGEX.match(self.uri_value)
         assert m is not None
 
@@ -369,7 +376,7 @@ class SizeParameter:
             self.h = Decimal(request_h)
 
         else:  # pragma: no cover
-            assert False, f"Incomplete size data in URI: {self.uri_value!r}"
+            raise AssertionError(f"Incomplete size data in URI: {self.uri_value!r}")
 
         if 0 < self.h < DECIMAL_ONE:
             self.h = 1
@@ -381,7 +388,7 @@ class SizeParameter:
             self.w = int(self.w)
 
     @staticmethod
-    def __mode_from_size_segment(size_segment):
+    def __mode_from_size_segment(size_segment: str) -> str:
         """
         Get the mode of the request from the size segment.
 
@@ -390,7 +397,7 @@ class SizeParameter:
         Returns:
             PCT_MODE, FULL_MODE, or PIXEL_MODE
         Raises:
-            SyntaxException if this can't be determined.
+            IIIFSyntaxError if this can't be determined.
         """
         if size_segment == "full":
             return FULL_MODE
@@ -399,17 +406,17 @@ class SizeParameter:
             return PCT_MODE
 
         m = SizeParameter.PIXEL_MODE_REGEX.match(size_segment)
-        if m is not None:
-            # In best fit mode, we need both width and height to be specified.
-            # Otherwise, we need at least one of width or height.
-            if (m.group("best_fit") and m.group("width") and m.group("height")) or (
-                not m.group("best_fit") and (m.group("width") or m.group("height"))
-            ):
-                return PIXEL_MODE
+        # In best fit mode, we need both width and height to be specified.
+        # Otherwise, we need at least one of width or height.
+        if m is not None and (
+            (m.group("best_fit") and m.group("width") and m.group("height"))
+            or (not m.group("best_fit") and (m.group("width") or m.group("height")))
+        ):
+            return PIXEL_MODE
 
-        raise SyntaxException(f"Size syntax {size_segment!r} is not valid.")
+        raise IIIFSyntaxError(f"Size syntax {size_segment!r} is not valid.")
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.uri_value
 
 
@@ -434,19 +441,19 @@ class RotationParameter:
 
     __slots__ = ("canonical_uri_value", "mirror", "rotation")
 
-    def __init__(self, uri_value):
+    def __init__(self, uri_value: str) -> None:
         """Take the uri value, and parse out mirror and rotation values.
         Args:
             uri_value (str): the rotation slice of the request URI.
         Raises:
-            SyntaxException:
+            IIIFSyntaxError:
                 If the argument is not a valid rotation slice.
         """
 
         match = RotationParameter.ROTATION_REGEX.match(uri_value)
 
         if not match:
-            raise SyntaxException(f"Rotation parameter {uri_value!r} is not a number")
+            raise IIIFSyntaxError(f"Rotation parameter {uri_value!r} is not a number")
 
         self.mirror = bool(match.group("mirror"))
         self.rotation = match.group("rotation")
@@ -454,12 +461,12 @@ class RotationParameter:
         try:
             self.canonical_uri_value = f"{float(self.rotation):g}"
         except ValueError:
-            raise SyntaxException(f"Rotation parameter {uri_value!r} is not a floating point number.")
+            raise IIIFSyntaxError(f"Rotation parameter {uri_value!r} is not a floating point number.")
 
         if self.mirror:
             self.canonical_uri_value = f"!{self.canonical_uri_value}"
 
         if not 0.0 <= float(self.rotation) <= 360.0:
-            raise SyntaxException(f"Rotation parameter {uri_value!r} is not between 0 and 360.")
+            raise IIIFSyntaxError(f"Rotation parameter {uri_value!r} is not between 0 and 360.")
 
         logger.debug("Canonical rotation parameter is %s", self.canonical_uri_value)

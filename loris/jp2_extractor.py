@@ -13,10 +13,11 @@ import logging
 import os
 import struct
 from collections import deque
+from typing import BinaryIO
 
 import attr
 
-from loris.loris_exception import LorisException
+from loris.loris_exception import LorisError
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +28,11 @@ class Dimensions:
     width = attr.ib()
 
 
-class JP2ExtractionError(LorisException):
+class JP2ExtractionError(LorisError):
     """Raised for errors when extracting data from a JP2 image."""
 
 
-def _parse_length(jp2, box_name):
+def _parse_length(jp2: BinaryIO, box_name: str) -> int:
     """
     Internally, a JP2 is a series of boxes.  Within each box,
     the first 4 bytes are a length field, measuring the size of the box
@@ -49,7 +50,7 @@ def _parse_length(jp2, box_name):
         raise JP2ExtractionError(f"Error reading the length field in the {box_name} box: {err!r}")
 
 
-def _read_jp2_until_match(jp2, match) -> None:
+def _read_jp2_until_match(jp2: BinaryIO, match: bytes) -> None:
     """
     Continue to read bytes from ``jp2`` until ``match`` is encountered,
     at which point rewind so the stream starts just before ``match``.
@@ -73,7 +74,7 @@ class JP2Extractor:
 
     __slots__ = ()
 
-    def _check_signature_box(self, jp2) -> None:
+    def _check_signature_box(self, jp2: BinaryIO) -> None:
         """
         The first 12 bytes of a JP2 file are the "JPEG 2000 Signature box".
         Quoting ISO/IEC 15444-1:2000(E) § I.5.1:
@@ -87,7 +88,7 @@ class JP2Extractor:
         if signature != b"\x00\x00\x00\x0c\x6a\x50\x20\x20\x0d\x0a\x87\x0a":
             raise JP2ExtractionError(f"Bad signature box: {signature!r}")
 
-    def _check_file_type_box(self, jp2) -> None:
+    def _check_file_type_box(self, jp2: BinaryIO) -> None:
         """
         After the Signature box is the "File Type box" (see § I.5.2).
         This is a variable length box, laid out as follows:
@@ -123,7 +124,7 @@ class JP2Extractor:
         if file_type_box_length > 0:
             jp2.read(max(file_type_box_length - 16, 0))
 
-    def _get_dimensions_from_image_header_box(self, jp2):
+    def _get_dimensions_from_image_header_box(self, jp2: BinaryIO) -> Dimensions:
         """
         The Image Header box contains "fixed length generic information
         about the image".  It is 22 bytes long, laid out as follows:
@@ -164,7 +165,7 @@ class JP2Extractor:
 
         return Dimensions(width=width, height=height)
 
-    def _parse_colour_specification_box(self, jp2):
+    def _parse_colour_specification_box(self, jp2: BinaryIO) -> tuple[list[str], bytes | None]:
         """
         A Colour Specification box gives "the colourspace of the
         decompressed image".  It is laid out as follows:
@@ -267,9 +268,9 @@ class JP2Extractor:
 
         # This should be unreachable; we include it for completeness.
         # unreachable
-        assert False, meth
+        raise AssertionError(meth)
 
-    def _parse_siz_marker_segment(self, jp2):
+    def _parse_siz_marker_segment(self, jp2: BinaryIO) -> Dimensions:
         """
         The SIZ marker segment provides information about the uncompressed
         image, including (for our purposes) the width/height of the image.
@@ -312,7 +313,7 @@ class JP2Extractor:
 
         return Dimensions(width=xt_siz, height=yt_siz)
 
-    def extract_jp2(self, jp2):
+    def extract_jp2(self, jp2: BinaryIO) -> None:
         """
         Given a file-like object that contains a JP2 image, attempt
         to parse the JP2 data and store width, height and other attributes
@@ -380,7 +381,7 @@ class JP2Extractor:
         else:
             self.tiles.append({"width": tile_dimensions.width, "height": tile_dimensions.height})
 
-        scaleFactors = []
+        scale_factors = []
 
         window = deque(jp2.read(2), 2)
         while (window[0] != b"\xff") or (window[1] != b"\x52"):  # (COD - required, see pg 14)
@@ -389,8 +390,8 @@ class JP2Extractor:
         jp2.read(7)  # through Lcod (16), Scod (8), SGcod (32)
         levels = int(struct.unpack(">B", jp2.read(1))[0])
         logger.debug("levels: %s", levels)
-        scaleFactors = [pow(2, l) for l in range(levels + 1)]
-        self.tiles[0]["scaleFactors"] = scaleFactors
+        scale_factors = [pow(2, level) for level in range(levels + 1)]
+        self.tiles[0]["scaleFactors"] = scale_factors
         jp2.read(4)  # through code block stuff
 
         # We may have precincts if Scod or Scoc = xxxx xxx0
@@ -400,25 +401,28 @@ class JP2Extractor:
         # the COC (optional, marker = 0xFF53) or the QCD (required,
         # marker = 0xFF5C)
         b = jp2.read(1)
-        if ord(b) != 0xFF:
-            if self.tiles[0]["width"] == self.width and self.tiles[0].get("height") in (self.height, None):
-                # Clear what we got above in SIZ and prefer this. This could
-                # technically break as it's possible to have precincts inside tiles.
-                # Let's wait for that to come up....
-                self.tiles = []
+        if (
+            ord(b) != 0xFF
+            and self.tiles[0]["width"] == self.width
+            and self.tiles[0].get("height") in (self.height, None)
+        ):
+            # Clear what we got above in SIZ and prefer this. This could
+            # technically break as it's possible to have precincts inside tiles.
+            # Let's wait for that to come up....
+            self.tiles = []
 
-                for level in range(levels + 1):
-                    i = int(bin(struct.unpack(">B", b)[0])[2:].zfill(8), 2)
-                    x = i & 15
-                    y = i >> 4
-                    w = 2**x
-                    2**y
-                    b = jp2.read(1)
-                    try:
-                        entry = next(i for i in self.tiles if i["width"] == w)
-                        entry["scaleFactors"].append(pow(2, level))
-                    except StopIteration:
-                        self.tiles.append({"width": w, "scaleFactors": [pow(2, level)]})
+            for level in range(levels + 1):
+                i = int(bin(struct.unpack(">B", b)[0])[2:].zfill(8), 2)
+                x = i & 15
+                y = i >> 4
+                w = 2**x
+                2**y
+                b = jp2.read(1)
+                try:
+                    entry = next(i for i in self.tiles if i["width"] == w)
+                    entry["scaleFactors"].append(pow(2, level))
+                except StopIteration:
+                    self.tiles.append({"width": w, "scaleFactors": [pow(2, level)]})
 
-        self.sizes = [{"width": width, "height": height} for width, height in self.sizes_for_scales(scaleFactors)]
+        self.sizes = [{"width": width, "height": height} for width, height in self.sizes_for_scales(scale_factors)]
         self.sizes.sort(key=lambda size: max([size["width"], size["height"]]))

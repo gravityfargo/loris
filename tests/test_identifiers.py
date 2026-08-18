@@ -7,7 +7,7 @@ from loris.identifiers import CacheNamer, IdentRegexChecker
 
 class TestIdentRegexChecker:
     @given(text(min_size=1))
-    def test_any_ident_is_allowed_if_regex_is_none(self, ident):
+    def test_any_ident_is_allowed_if_regex_is_none(self, ident: str) -> None:
         checker = IdentRegexChecker(ident_regex=None)
         assert checker.is_allowed(ident=ident) is True
 
@@ -20,7 +20,7 @@ class TestIdentRegexChecker:
             (r"[0-9]+\.jpg", "001.tif", False),
         ],
     )
-    def test_checker_has_correct_is_allowed(self, ident_regex, ident, expected_is_allowed):
+    def test_checker_has_correct_is_allowed(self, ident_regex: str, ident: str, expected_is_allowed: bool) -> None:
         checker = IdentRegexChecker(ident_regex=ident_regex)
         assert checker.is_allowed(ident=ident) is expected_is_allowed
 
@@ -35,6 +35,6 @@ class TestCacheNamer:
             ("example.png", "89/51d/ba4/39b/1aa/07c/688/6dc/bc3/87a/b32"),
         ],
     )
-    def test_ident_cache_name(self, ident, expected_directory):
+    def test_ident_cache_name(self, ident: str, expected_directory: str) -> None:
         actual_directory = self.cache_namer.ident_cache_name(ident=ident)
         assert actual_directory == expected_directory

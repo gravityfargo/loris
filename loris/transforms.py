@@ -1,10 +1,13 @@
-import os
+from __future__ import annotations
+
 import platform
 import subprocess
 import tempfile
 from io import BytesIO
 from logging import getLogger
 from math import ceil, log
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PIL import Image
 from PIL.ImageOps import mirror
@@ -19,14 +22,21 @@ try:
 except ImportError:
     has_imagecms = False
 
-from loris.loris_exception import ConfigError, TransformException
+from loris.loris_exception import ConfigError, TransformError
 from loris.parameters import FULL_MODE
 from loris.utils import decode_bytes
+
+if TYPE_CHECKING:
+    from PIL.Image import Image  # noqa: TC004
+
+    from loris.img import ImageRequest
+    from loris.img_info import ImageInfo
+    from loris.parameters import RegionParameter
 
 logger = getLogger(__name__)
 
 
-def _validate_color_profile_conversion_config(config) -> None:
+def _validate_color_profile_conversion_config(config: dict) -> None:
     """
     Validate the config for setting up color profile conversion.
     """
@@ -47,13 +57,13 @@ def _validate_color_profile_conversion_config(config) -> None:
 
 
 class _AbstractTransformer:
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         _validate_color_profile_conversion_config(config)
         self.config = config
         self.target_formats = config["target_formats"]
         self.dither_bitonal_images = config["dither_bitonal_images"]
 
-    def transform(self, target_fp, image_request, image_info):
+    def transform(self, target_fp: str, image_request: ImageRequest, image_info: ImageInfo) -> None:
         """
         Args:
             target_fp (str)
@@ -64,17 +74,25 @@ class _AbstractTransformer:
         raise NotImplementedError(f"transform() not implemented for {cn}")
 
     @property
-    def map_profile_to_srgb(self):
+    def map_profile_to_srgb(self) -> bool:
         return self.config.get("map_profile_to_srgb", False)
 
     @property
-    def srgb_profile_fp(self):
+    def srgb_profile_fp(self) -> str | None:
         return self.config.get("srgb_profile_fp")
 
-    def _map_im_profile_to_srgb(self, im, input_profile):
+    def _map_im_profile_to_srgb(self, im: Image, input_profile: BytesIO) -> Image:
         return profileToProfile(im, input_profile, self.srgb_profile_fp)
 
-    def _derive_with_pil(self, im, target_fp, image_request, image_info, rotate=True, crop=True) -> None:
+    def _derive_with_pil(  # noqa: PLR0917
+        self,
+        im: Image,
+        target_fp: str,
+        image_request: ImageRequest,
+        image_info: ImageInfo,
+        rotate: bool = True,
+        crop: bool = True,
+    ) -> None:
         """
         Once you have a PIL.Image, this can be used to do the IIIF operations.
 
@@ -174,20 +192,20 @@ class _AbstractTransformer:
 
 
 class _PillowTransformer(_AbstractTransformer):
-    def transform(self, target_fp, image_request, image_info) -> None:
+    def transform(self, target_fp: str, image_request: ImageRequest, image_info: ImageInfo) -> None:
         im = Image.open(image_info.src_img_fp)
         self._derive_with_pil(im=im, target_fp=target_fp, image_request=image_request, image_info=image_info)
 
 
-class JPG_Transformer(_PillowTransformer):
+class JPGTransformer(_PillowTransformer):
     pass
 
 
-class TIF_Transformer(_PillowTransformer):
+class TIFTransformer(_PillowTransformer):
     pass
 
 
-class PNG_Transformer(_PillowTransformer):
+class PNGTransformer(_PillowTransformer):
     pass
 
 
@@ -196,22 +214,22 @@ class _AbstractJP2Transformer(_AbstractTransformer):
     Shared methods and configuration for the Kakadu and OpenJPEG transformers.
     """
 
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         self.tmp_dp = config["tmp_dp"]
         # if there's an error making the dirs, just let it propagate up
-        os.makedirs(self.tmp_dp, exist_ok=True)
+        Path(self.tmp_dp).mkdir(parents=True, exist_ok=True)
         super().__init__(config)
         self.transform_timeout = config.get("timeout", 120)
 
-    def _scale_dim(self, dim, scale):
+    def _scale_dim(self, dim: int, scale: int) -> int:
         return int(ceil(dim / float(scale)))
 
-    def _get_closest_scale(self, req_w, req_h, full_w, full_h, scales):
+    def _get_closest_scale(self, req_w: int, req_h: int, full_w: int, full_h: int, scales: list[int]) -> int:
         if req_w > full_w or req_h > full_h:
             return 1
         return max([s for s in scales if self._scale_dim(full_w, s) >= req_w and self._scale_dim(full_h, s) >= req_h])
 
-    def _scales_to_reduce_arg(self, image_request, image_info):
+    def _scales_to_reduce_arg(self, image_request: ImageRequest, image_info: ImageInfo) -> str | None:
         # Scales from JP2 levels, so even though these are from the tiles
         # info.json, it's easier than using the sizes from info.json
         scales = [s for t in image_info.tiles for s in t["scaleFactors"]]
@@ -227,7 +245,14 @@ class _AbstractJP2Transformer(_AbstractTransformer):
             arg = str(reduce_arg)
         return arg
 
-    def _process(self, transform_cmd, target_fp, image_request, image_info, tmp_img_fp) -> None:
+    def _process(
+        self,
+        transform_cmd: str,
+        target_fp: str,
+        image_request: ImageRequest,
+        image_info: ImageInfo,
+        tmp_img_fp: str,
+    ) -> None:
         # generate tmp img with opj_decompress or kdu_expand
         try:
             subprocess.run(transform_cmd.split(), check=True, capture_output=True, env=self.env)
@@ -253,13 +278,13 @@ class _AbstractJP2Transformer(_AbstractTransformer):
         )
 
 
-class OPJ_JP2Transformer(_AbstractJP2Transformer):
-    def __init__(self, config):
+class OPJJP2Transformer(_AbstractJP2Transformer):
+    def __init__(self, config: dict) -> None:
         self.opj_decompress = config["opj_decompress"]
         self.env = None
         super().__init__(config)
 
-    def _region_to_opj_arg(self, region_param):
+    def _region_to_opj_arg(self, region_param: RegionParameter) -> str | None:
         """
         Args:
             region_param (params.RegionParam)
@@ -276,7 +301,7 @@ class OPJ_JP2Transformer(_AbstractJP2Transformer):
         logger.debug("opj region parameter: %s", arg)
         return arg
 
-    def transform(self, target_fp, image_request, image_info):
+    def transform(self, target_fp: str, image_request: ImageRequest, image_info: ImageInfo) -> None:
         # opj_decompress command
         region_arg = self._region_to_opj_arg(image_request.region_param(image_info))
         reg = f"-d {region_arg}" if region_arg else ""
@@ -284,17 +309,17 @@ class OPJ_JP2Transformer(_AbstractJP2Transformer):
         red = f"-r {reduce_arg}" if reduce_arg else ""
         i = f"-i {image_info.src_img_fp}"
         with tempfile.TemporaryDirectory(dir=self.tmp_dp) as tmp:
-            tmp_img_fp = os.path.join(tmp, "image.bmp")
+            tmp_img_fp = str(Path(tmp) / "image.bmp")
             o = f"-o {tmp_img_fp}"
             opj_cmd = " ".join((self.opj_decompress, i, reg, red, o))
             try:
                 self._process(opj_cmd, target_fp, image_request, image_info, tmp_img_fp)
             except Exception as e:
-                raise TransformException(f"openjpeg transform error: {e}")
+                raise TransformError(f"openjpeg transform error: {e}")
 
 
 class KakaduJP2Transformer(_AbstractJP2Transformer):
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         self.kdu_expand = config["kdu_expand"]
         self.num_threads = config["num_threads"]
         self.env = {"LD_LIBRARY_PATH": config["kdu_libs"], "PATH": config["kdu_expand"]}
@@ -310,7 +335,7 @@ class KakaduJP2Transformer(_AbstractJP2Transformer):
         """Only used in dev and tests."""
         return f"lib/{platform.system()}/{platform.machine()}"
 
-    def _region_to_kdu_arg(self, region_param):
+    def _region_to_kdu_arg(self, region_param: RegionParameter) -> str | None:
         r"""
         Args:
             region_param (params.RegionParam)
@@ -328,7 +353,7 @@ class KakaduJP2Transformer(_AbstractJP2Transformer):
         logger.debug("kdu region parameter: %s", arg)
         return arg
 
-    def transform(self, target_fp, image_request, image_info):
+    def transform(self, target_fp: str, image_request: ImageRequest, image_info: ImageInfo) -> None:
         # kdu command
         reduce_arg = self._scales_to_reduce_arg(image_request, image_info)
         red = f"-reduce {reduce_arg}" if reduce_arg else ""
@@ -338,10 +363,16 @@ class KakaduJP2Transformer(_AbstractJP2Transformer):
         t = f"-num_threads {self.num_threads}"
         i = f"-i {image_info.src_img_fp}"
         with tempfile.TemporaryDirectory(dir=self.tmp_dp) as tmp:
-            tmp_img_fp = os.path.join(tmp, "image.bmp")
+            tmp_img_fp = str(Path(tmp) / "image.bmp")
             o = f"-o {tmp_img_fp}"
             kdu_cmd = " ".join((self.kdu_expand, q, i, t, reg, red, o))
             try:
                 self._process(kdu_cmd, target_fp, image_request, image_info, tmp_img_fp)
             except Exception as e:
-                raise TransformException(f"kakadu transform error: {e}")
+                raise TransformError(f"kakadu transform error: {e}")
+
+
+JPG_Transformer = JPGTransformer
+TIF_Transformer = TIFTransformer
+PNG_Transformer = PNGTransformer
+OPJ_JP2Transformer = OPJJP2Transformer

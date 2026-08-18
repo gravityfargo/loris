@@ -3,12 +3,13 @@
 import subprocess
 import sys
 import timeit
+from pathlib import Path
 
 from PIL import Image
 from PIL.ImageFile import Parser
 
 
-def mk_tile_with_PIL():
+def mk_tile_with_pil() -> None:
     jp2_with_tiles_fp = "../tests/img/01/02/0001.jp2"
     im = Image.open(jp2_with_tiles_fp)
     im.reduce = 2
@@ -16,12 +17,12 @@ def mk_tile_with_PIL():
     im.save("/tmp/out.jpg")
 
 
-setup = "from __main__ import mk_tile_with_PIL"
-t = timeit.timeit("mk_tile_with_PIL()", setup=setup, number=3)
+setup = "from __main__ import mk_tile_with_pil"
+t = timeit.timeit("mk_tile_with_pil()", setup=setup, number=3)
 print(f"Average with PIL: {t:0.6f}")
 
 
-def mk_tile_subproc():
+def mk_tile_subproc() -> None:
     opj_bin = "/usr/local/bin/opj_decompress"
     opj_lib = "/usr/local/lib/libopenjp2.so"
     pipe_o = "/tmp/mypipe.bmp"
@@ -52,7 +53,7 @@ def mk_tile_subproc():
 
     # open the named pipe and parse the stream
     im = None
-    with open(pipe_o, "rb") as f:
+    with Path(pipe_o).open("rb") as f:
         p = Parser()
         while True:
             s = f.read(1024)

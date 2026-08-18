@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 import contextlib
 import logging
+from typing import TYPE_CHECKING
 
 import pytest
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 
 @pytest.fixture
-def reset_logger():
+def reset_logger() -> Iterator[None]:
     """Reset the logger at the end of a test run."""
     yield
     logger = logging.getLogger()

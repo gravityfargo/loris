@@ -3,8 +3,8 @@ Utilities for dealing with identifiers.
 """
 
 import hashlib
-import os
 import re
+from pathlib import Path
 from urllib.parse import quote_plus
 
 
@@ -17,13 +17,13 @@ class IdentRegexChecker:
 
     """
 
-    def __init__(self, ident_regex):
+    def __init__(self, ident_regex: str | None) -> None:
         if ident_regex is not None:
             self.ident_regex = re.compile(ident_regex)
         else:
             self.ident_regex = None
 
-    def is_allowed(self, ident):
+    def is_allowed(self, ident: str) -> bool:
         if self.ident_regex is None:
             return True
         return bool(self.ident_regex.match(ident))
@@ -35,7 +35,7 @@ class CacheNamer:
     """
 
     @staticmethod
-    def ident_cache_name(ident):
+    def ident_cache_name(ident: str) -> str:
         """
         Returns the name of the individual cache directory for this object.
         """
@@ -54,10 +54,10 @@ class CacheNamer:
         ident_hash = hashlib.md5(ident.encode("utf8")).hexdigest()
 
         dirnames = [ident_hash[0:2]] + [ident_hash[i : i + 3] for i in range(2, len(ident_hash), 3)]
-        return os.path.join(*tuple(dirnames))
+        return str(Path(*dirnames))
 
     @staticmethod
-    def cache_directory_name(ident):
+    def cache_directory_name(ident: str) -> str:
         """
         Returns the name of the cache directory for this ident, relative
         to the cache root.
@@ -65,12 +65,12 @@ class CacheNamer:
         # Split our potential PID spaces.  Fedora Commons is the most likely
         # use case.
         if not ident.startswith(("http://", "https://")) and len(ident.split(":")) > 1:
-            cache_subroot = os.path.join(*tuple(ident.split(":")[:-1]))
+            cache_subroot = str(Path(*ident.split(":")[:-1]))
         elif ident.startswith(("http://", "https://")):
             cache_subroot = "http"
         else:
             cache_subroot = ""
 
         if cache_subroot:
-            return os.path.join(cache_subroot, CacheNamer.ident_cache_name(ident))
+            return str(Path(cache_subroot) / CacheNamer.ident_cache_name(ident))
         return CacheNamer.ident_cache_name(ident)

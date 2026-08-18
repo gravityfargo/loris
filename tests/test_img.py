@@ -1,5 +1,5 @@
 import tempfile
-from os.path import exists, islink, join
+from pathlib import Path
 from unittest import mock
 from urllib.parse import unquote
 
@@ -17,7 +17,7 @@ class TestImageRequest:
             (("id2", "100,100,200,200", "200,", "30", "gray", "png"), "id2/100,100,200,200/200,/30/gray.png"),
         ],
     )
-    def test_request_path(self, args, request_path):
+    def test_request_path(self, args: tuple[str, ...], request_path: str) -> None:
         request = img.ImageRequest(*args)
         assert request.request_path == request_path
 
@@ -31,7 +31,7 @@ class TestImageRequest:
             (("id4", "full", "!80,20", "30", "default", "jpg"), False),
         ],
     )
-    def test_is_canonical(self, args, is_canonical):
+    def test_is_canonical(self, args: tuple[str, ...], is_canonical: bool) -> None:
         info = img_info.ImageInfo()
         info.width = 100
         info.height = 100
@@ -40,8 +40,8 @@ class TestImageRequest:
         assert request.is_canonical(info) == is_canonical
 
 
-class Test_ImageCache(loris_t.LorisTest):
-    def test_cache_entry_added(self):
+class TestImageCache(loris_t.LorisTest):
+    def test_cache_entry_added(self) -> None:
 
         ident = self.test_jp2_color_id
         request_path = f"/{ident}/full/pct:10/0/default.jpg"
@@ -50,11 +50,11 @@ class Test_ImageCache(loris_t.LorisTest):
         # the canonical path
         rel_cache_path = f"{unquote(ident)}/full/590,/0/default.jpg"
         cache_dir = "d7/b86/a99/44c/b2d/31d/80a/25e/38b/a3e/9f7"
-        expect_cache_path = join(self.app.img_cache.cache_root, cache_dir, rel_cache_path)
+        expect_cache_path = Path(self.app.img_cache.cache_root) / cache_dir / rel_cache_path
 
-        assert exists(expect_cache_path)
+        assert expect_cache_path.exists()
 
-    def test_symlink_added(self):
+    def test_symlink_added(self) -> None:
         ident = self.test_jp2_color_id
         params = "full/pct:10/0/default.jpg"
         request_path = f"/{ident}/{params}"
@@ -64,11 +64,11 @@ class Test_ImageCache(loris_t.LorisTest):
         # the symlink path
         rel_cache_path = f"{unquote(ident)}/{params}"
         cache_dir = "d7/b86/a99/44c/b2d/31d/80a/25e/38b/a3e/9f7"
-        expect_symlink = join(self.app.img_cache.cache_root, cache_dir, rel_cache_path)
+        expect_symlink = Path(self.app.img_cache.cache_root) / cache_dir / rel_cache_path
 
-        assert islink(expect_symlink)
+        assert expect_symlink.is_symlink()
 
-    def test_canonical_requests_cache_at_canonical_path(self):
+    def test_canonical_requests_cache_at_canonical_path(self) -> None:
         ident = self.test_jp2_color_id
         # This is a canonical style request
         request_path = f"{ident}/full/202,/0/default.jpg"
@@ -76,12 +76,12 @@ class Test_ImageCache(loris_t.LorisTest):
 
         rel_cache_path = f"{unquote(ident)}/full/202,/0/default.jpg"
         cache_dir = "d7/b86/a99/44c/b2d/31d/80a/25e/38b/a3e/9f7"
-        expect_cache_path = join(self.app.img_cache.cache_root, cache_dir, rel_cache_path)
+        expect_cache_path = Path(self.app.img_cache.cache_root) / cache_dir / rel_cache_path
 
-        assert exists(expect_cache_path)
-        assert not islink(expect_cache_path)
+        assert expect_cache_path.exists()
+        assert not expect_cache_path.is_symlink()
 
-    def test_cache_dir_already_exists(self):
+    def test_cache_dir_already_exists(self) -> None:
         ident = "id1"
         image_info = img_info.ImageInfo()
         image_info.width = 100
@@ -92,7 +92,7 @@ class Test_ImageCache(loris_t.LorisTest):
         # throws an exception if we don't handle that existence properly
         self.app.img_cache.create_dir_and_return_file_path(image_request, image_info)
 
-    def test_missing_entry_is_keyerror(self):
+    def test_missing_entry_is_keyerror(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache = img.ImageCache(cache_root=tmp)
             request = img.ImageRequest("id1", "full", "full", "0", "default", "jpg")
@@ -100,24 +100,24 @@ class Test_ImageCache(loris_t.LorisTest):
             with pytest.raises(KeyError):
                 cache[request]
 
-    def test_missing_entry_gets_none(self):
+    def test_missing_entry_gets_none(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache = img.ImageCache(cache_root=tmp)
             request = img.ImageRequest("id1", "full", "full", "0", "default", "jpg")
 
             assert cache.get(request) is None
 
-    def test_getitem_with_unexpected_error_is_raised(self):
+    def test_getitem_with_unexpected_error_is_raised(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cache = img.ImageCache(cache_root=tmp)
             request = img.ImageRequest("id", "full", "full", "0", "default", "jpg")
 
-            message = "Exception thrown in img_t.py for Test_ImageCache"
+            message = "Exception thrown in img_t.py for TestImageCache"
             m = mock.Mock(side_effect=OSError(-1, message))
-            with mock.patch("loris.img.path.getmtime", m), pytest.raises(OSError):
+            with mock.patch("loris.img.Path.stat", m), pytest.raises(OSError, match=message):
                 cache[request]
 
-    def test_deleting_cache_entries(self):
+    def test_deleting_cache_entries(self) -> None:
         # Because this operation is a no-op, we just check we can call the
         # __del__ method without an error.
         with tempfile.TemporaryDirectory() as tmp:

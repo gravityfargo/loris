@@ -15,81 +15,81 @@ from loris.authorizer import (
     _AbstractAuthorizer,
 )
 from loris.img_info import ImageInfo
-from loris.loris_exception import AuthorizerException, ConfigError
+from loris.loris_exception import AuthorizerError, ConfigError
 
 
 class MockRequest:
-    def __init__(self, headers=None, cookies=None):
+    def __init__(self, headers: dict | None = None, cookies: dict | None = None) -> None:
         self.headers = headers or {}
         self.cookies = cookies or {}
         self.path = "bla/info.json"
 
 
-class Test_AbstractAuthorizer(unittest.TestCase):
-    def test_strip_empty_fields(self):
+class TestAbstractAuthorizer(unittest.TestCase):
+    def test_strip_empty_fields(self) -> None:
         aa = _AbstractAuthorizer({})
         d = {"a": "", "b": 0, "c": False}
         aa._strip_empty_fields(d)
         assert d == {}
 
-    def test_is_protected_is_notimplementederror(self):
+    def test_is_protected_is_notimplementederror(self) -> None:
         aa = _AbstractAuthorizer({})
         with pytest.raises(NotImplementedError):
             aa.is_protected(info={})
 
-    def test_get_services_info_is_notimplementederror(self):
+    def test_get_services_info_is_notimplementederror(self) -> None:
         aa = _AbstractAuthorizer({})
         with pytest.raises(NotImplementedError):
             aa.get_services_info(info={})
 
-    def test_is_authorized_is_notimplementederror(self):
+    def test_is_authorized_is_notimplementederror(self) -> None:
         aa = _AbstractAuthorizer({})
         with pytest.raises(NotImplementedError):
             aa.is_authorized(info={}, request=None)
 
 
-class Test_NullAuthorizer(unittest.TestCase):
-    def setUp(self):
+class TestNullAuthorizer(unittest.TestCase):
+    def setUp(self) -> None:
         fp = "img/test.png"
         fmt = "png"
         self.authorizer = NullAuthorizer({})
         self.info = ImageInfo(app=None, src_img_fp=fp, src_format=fmt)
         self.request = MockRequest()
 
-    def test_is_protected(self):
+    def test_is_protected(self) -> None:
         assert not self.authorizer.is_protected(self.info)
 
-    def test_is_authorized(self):
+    def test_is_authorized(self) -> None:
         authd = self.authorizer.is_authorized(self.info, self.request)
         assert authd == {"status": "ok"}
 
-    def test_get_services_info(self):
+    def test_get_services_info(self) -> None:
         svcs = self.authorizer.get_services_info(self.info)
         assert svcs == {}
 
 
-class Test_NooneAuthorizer(unittest.TestCase):
-    def setUp(self):
+class TestNooneAuthorizer(unittest.TestCase):
+    def setUp(self) -> None:
         fp = "img/test.png"
         fmt = "png"
         self.authorizer = NooneAuthorizer({})
         self.info = ImageInfo(app=None, src_img_fp=fp, src_format=fmt)
         self.request = MockRequest()
 
-    def test_is_protected(self):
+    def test_is_protected(self) -> None:
         assert self.authorizer.is_protected(self.info)
 
-    def test_is_authorized(self):
+    def test_is_authorized(self) -> None:
         authd = self.authorizer.is_authorized(self.info, self.request)
         assert authd == {"status": "deny"}
 
-    def test_get_services_info(self):
+    def test_get_services_info(self) -> None:
         svcs = self.authorizer.get_services_info(self.info)
         assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
 
 
-class Test_SingleDegradingAuthorizer(unittest.TestCase):
-    def setUp(self):
+class TestSingleDegradingAuthorizer(unittest.TestCase):
+    def setUp(self) -> None:
         fp = "img/test.png"
         fmt = "png"
         self.authorizer = SingleDegradingAuthorizer({})
@@ -98,23 +98,23 @@ class Test_SingleDegradingAuthorizer(unittest.TestCase):
         self.okayInfo = ImageInfo(app=None, src_img_fp=f"img/{self.okayIdent}", src_format="jp2")
         self.request = MockRequest()
 
-    def test_is_protected(self):
+    def test_is_protected(self) -> None:
         assert self.authorizer.is_protected(self.badInfo)
         assert not self.authorizer.is_protected(self.okayInfo)
 
-    def test_is_authorized(self):
+    def test_is_authorized(self) -> None:
         authd = self.authorizer.is_authorized(self.badInfo, self.request)
         assert authd["status"] == "redirect"
 
-    def test_get_services_info(self):
+    def test_get_services_info(self) -> None:
         svcs = self.authorizer.get_services_info(self.badInfo)
         assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
         svcs = self.authorizer.get_services_info(self.okayInfo)
         assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
 
 
-class Test_RulesAuthorizer(unittest.TestCase):
-    def setUp(self):
+class TestRulesAuthorizer(unittest.TestCase):
+    def setUp(self) -> None:
         fp = "img/test.png"
         fmt = "png"
 
@@ -156,7 +156,7 @@ class Test_RulesAuthorizer(unittest.TestCase):
         self.jwtCookieRequest = MockRequest(headers={"origin": self.origin}, cookies={"iiif_access_cookie": jwt_cv})
         self.jwtCookieRequest.path = ".../default.jpg"
 
-    def test_basic_origin(self):
+    def test_basic_origin(self) -> None:
 
         tests = {
             "http://www.foobar.com/": "foobar.com",
@@ -179,7 +179,7 @@ class Test_RulesAuthorizer(unittest.TestCase):
         for test, expect in tests.items():
             assert self.authorizer.basic_origin(test) == expect
 
-    def test_is_authorized(self):
+    def test_is_authorized(self) -> None:
 
         # Set use_jwt to False
         self.authorizer.use_jwt = False
@@ -225,7 +225,7 @@ class Test_RulesAuthorizer(unittest.TestCase):
         authd = self.authorizer.is_authorized(self.badInfo, self.cookieRequest)
         assert authd["status"] == "ok"
 
-    def test_is_authorized_jwt(self):
+    def test_is_authorized_jwt(self) -> None:
 
         # Set use_jwt to True
         self.authorizer.use_jwt = True
@@ -277,7 +277,7 @@ InfoStub = collections.namedtuple("InfoStub", ["auth_rules"])
 
 class TestRulesAuthorizerPytest:
     @staticmethod
-    def create_authorizer(**extra_config):
+    def create_authorizer(**extra_config: str | bytes | bool) -> RulesAuthorizer:
         config = {
             "cookie_secret": b"123",
             "token_secret": b"123",
@@ -350,7 +350,7 @@ class TestRulesAuthorizerPytest:
             ),
         ],
     )
-    def test_invalid_config_is_configerror(self, config, expected_error):
+    def test_invalid_config_is_configerror(self, config: dict, expected_error: str) -> None:
         with pytest.raises(ConfigError, match=expected_error):
             RulesAuthorizer(config)
 
@@ -362,12 +362,12 @@ class TestRulesAuthorizerPytest:
             ({"allowed": ["yes"]}, True),
         ],
     )
-    def test_is_protected(self, auth_rules, expected_is_protected):
+    def test_is_protected(self, auth_rules: dict, expected_is_protected: bool) -> None:
         info = InfoStub(auth_rules=auth_rules)
         authorizer = self.create_authorizer()
         assert authorizer.is_protected(info=info) == expected_is_protected
 
-    def test_no_allowed_in_auth_rules_is_always_authorized(self):
+    def test_no_allowed_in_auth_rules_is_always_authorized(self) -> None:
         info = InfoStub(auth_rules={})
         authorizer = self.create_authorizer()
         assert authorizer.is_authorized(info=info, request=None) == {"status": "ok"}
@@ -380,7 +380,7 @@ class TestRulesAuthorizerPytest:
             jwt.encode({"exp": datetime.datetime(2001, 1, 1)}, b"token_secret-localhost", algorithm="HS256"),
         ],
     )
-    def test_failed_jwt_verification_is_deny(self, bad_token):
+    def test_failed_jwt_verification_is_deny(self, bad_token: str) -> None:
         info = InfoStub(auth_rules={"allowed": ["any"]})
         authorizer = self.create_authorizer(token_secret=b"token_secret", use_jwt=True)
 
@@ -393,13 +393,13 @@ class TestRulesAuthorizerPytest:
 
         assert authorizer.is_authorized(info=info, request=request) == {"status": "deny"}
 
-    def test_uses_service_for_services_info(self):
+    def test_uses_service_for_services_info(self) -> None:
         info = InfoStub(auth_rules={"extraInfo": {"service": "MagicAuth"}})
         authorizer = self.create_authorizer()
 
         assert authorizer.get_services_info(info=info) == {"service": "MagicAuth"}
 
-    def test_gets_correct_services_info(self):
+    def test_gets_correct_services_info(self) -> None:
         cookie_service = "http://example.org/cookie_service"
         token_service = "http://example.org/token_service"
 
@@ -427,16 +427,16 @@ class TestRulesAuthorizerPytest:
             }
         }
 
-    def test_no_cookie_service_with_services_info_is_error(self):
+    def test_no_cookie_service_with_services_info_is_error(self) -> None:
         info = InfoStub(auth_rules={})
         authorizer = self.create_authorizer(cookie_service=False, token_service=True)
 
-        with pytest.raises(AuthorizerException, match="No cookie service for authentication"):
+        with pytest.raises(AuthorizerError, match="No cookie service for authentication"):
             authorizer.get_services_info(info=info)
 
-    def test_no_token_service_with_services_info_is_error(self):
+    def test_no_token_service_with_services_info_is_error(self) -> None:
         info = InfoStub(auth_rules={})
         authorizer = self.create_authorizer(cookie_service=True, token_service=False)
 
-        with pytest.raises(AuthorizerException, match="No token service for authentication"):
+        with pytest.raises(AuthorizerError, match="No token service for authentication"):
             authorizer.get_services_info(info=info)

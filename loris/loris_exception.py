@@ -1,30 +1,39 @@
-class LorisException(Exception):
+class LorisError(Exception):
     """Base exception class for all errors raised by Loris."""
 
 
-class SyntaxException(LorisException):
+class IIIFSyntaxError(LorisError):
+    """Raised when a request URI violates the IIIF Image API syntax."""
+
+
+class RequestError(LorisError):
     pass
 
 
-class RequestException(LorisException):
+class ImageInfoError(LorisError):
     pass
 
 
-class ImageInfoException(LorisException):
+class ResolverError(LorisError):
     pass
 
 
-class ResolverException(LorisException):
+class TransformError(LorisError):
     pass
 
 
-class TransformException(LorisException):
+class AuthorizerError(LorisError):
     pass
 
 
-class AuthorizerException(LorisException):
-    pass
-
-
-class ConfigError(LorisException):
+class ConfigError(LorisError):
     """Raised for errors in the user config."""
+
+
+LorisException = LorisError
+SyntaxException = IIIFSyntaxError
+RequestException = RequestError
+ImageInfoException = ImageInfoError
+ResolverException = ResolverError
+TransformException = TransformError
+AuthorizerException = AuthorizerError

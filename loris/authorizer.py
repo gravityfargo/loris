@@ -3,9 +3,12 @@
 =========================================================
 """
 
+from __future__ import annotations
+
 import base64
 import contextlib
 from logging import getLogger
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import jwt
@@ -17,13 +20,18 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from .loris_exception import AuthorizerException, ConfigError
+from .loris_exception import AuthorizerError, ConfigError
+
+if TYPE_CHECKING:
+    from werkzeug.wrappers import Request
+
+    from .img_info import ImageInfo
 
 logger = getLogger(__name__)
 
 
 class _AbstractAuthorizer:
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         self.config = config
         self.cookie_name = config.get("cookie_name", "iiif_access_cookie")
         self.service_template = {
@@ -46,13 +54,13 @@ class _AbstractAuthorizer:
         self.external_profile = "http://iiif.io/api/auth/1/external"
         self.token_profile = "http://iiif.io/api/auth/1/token"
 
-    def _strip_empty_fields(self, svc) -> None:
+    def _strip_empty_fields(self, svc: dict) -> None:
         # dicts are modified in place
         for k, v in list(svc.items()):
             if not v:
                 del svc[k]
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> bool:
         """
 
         Args:
@@ -64,7 +72,7 @@ class _AbstractAuthorizer:
         cn = self.__class__.__name__
         raise NotImplementedError(f"is_protected() not implemented for {cn}")
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> dict:
         """
 
         Args:
@@ -73,12 +81,12 @@ class _AbstractAuthorizer:
         Returns:
             {"services": {...}}
         Raises:
-            ResolverException when something goes wrong...
+            ResolverError when something goes wrong...
         """
         cn = self.__class__.__name__
         raise NotImplementedError(f"get_services_info() not implemented for {cn}")
 
-    def is_authorized(self, info, request):
+    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
         """
 
         Args:
@@ -99,14 +107,14 @@ class NullAuthorizer(_AbstractAuthorizer):
     Everything is permissible
     """
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> bool:
         return False
 
-    def is_authorized(self, info, request):
+    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
         # Should never be called
         return {"status": "ok"}
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> dict:
         # No services needed, return empty dict
         return {}
 
@@ -116,13 +124,13 @@ class NooneAuthorizer(_AbstractAuthorizer):
     Everything is forbidden
     """
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> bool:
         return True
 
-    def is_authorized(self, info, request):
+    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
         return {"status": "deny"}
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> dict:
         tmpl = self.service_template.copy()
         tmpl["@id"] = "http://.../denied"
         tmpl["label"] = "Please Go Away"
@@ -142,18 +150,18 @@ class SingleDegradingAuthorizer(_AbstractAuthorizer):
     Everything degrades to the configured image, except the configured image
     """
 
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         super().__init__(config)
         self.redirect_fp = config.get("redirect_target", "67352ccc-d1b0-11e1-89ae-279075081939.jp2")
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> bool:
         return not info.src_img_fp.endswith(self.redirect_fp)
 
-    def is_authorized(self, info, request):
+    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
         # Won't be called for the redirect img, as it's not protected
         return {"status": "redirect", "location": f"{self.redirect_fp}/info.json"}
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> dict:
         tmpl = self.service_template.copy()
         tmpl["@id"] = "http://.../degraded"
         tmpl["label"] = "Please go over there"
@@ -169,7 +177,7 @@ class SingleDegradingAuthorizer(_AbstractAuthorizer):
 
 
 class RulesAuthorizer(_AbstractAuthorizer):
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         super().__init__(config)
         self._validate_config(config)
 
@@ -183,7 +191,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
         self.roles_key = config.get("roles_key", "roles")
         self.id_key = config.get("id_key", "sub")
 
-    def _validate_config(self, config) -> None:
+    def _validate_config(self, config: dict) -> None:
         mandatory_keys = ["cookie_secret", "token_secret"]
         missing_keys = [key for key in mandatory_keys if key not in config]
 
@@ -204,13 +212,13 @@ class RulesAuthorizer(_AbstractAuthorizer):
             if not isinstance(value, bytes):
                 raise ConfigError(f'"{param}" config parameter must be bytes; got {value!r} ({type(value)})')
 
-    def kdf(self):
+    def kdf(self) -> PBKDF2HMAC:
         return PBKDF2HMAC(
             algorithm=hashes.SHA256(), length=32, salt=self.salt, iterations=100000, backend=default_backend()
         )
 
     @staticmethod
-    def basic_origin(origin):
+    def basic_origin(origin: str) -> str:
         ccslds = ["co", "org", "com", "net", "ac", "edu", "gov", "mil", "or", "gen", "govt", "school", "sch"]
         if not origin.startswith("http"):
             origin = "http://" + origin
@@ -231,11 +239,11 @@ class RulesAuthorizer(_AbstractAuthorizer):
             secret = domain[0]
         return secret
 
-    def _get_roles_for_identity(self, value):
+    def _get_roles_for_identity(self, value: str) -> list[str]:
         return [value]
 
-    def _roles_from_value(self, value):
-        if type(value) == dict:
+    def _roles_from_value(self, value: dict | str) -> list:
+        if type(value) is dict:
             # JWT
             roles = value.get(self.roles_key, [])
             if not roles:
@@ -244,7 +252,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
         # assume that our value is an identity not a role
         return self._get_roles_for_identity(value)
 
-    def _roles_from_request(self, request):
+    def _roles_from_request(self, request: Request) -> list:
 
         ### Use request to determine type of request
 
@@ -285,7 +293,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
                     options={"verify_signature": False},
                 )
                 logger.debug(value)
-                raise AuthorizerException(f"Credentials have expired: {err!r}")
+                raise AuthorizerError(f"Credentials have expired: {err!r}")
         else:
             key = base64.urlsafe_b64encode(self.kdf().derive(secret))
             fern = Fernet(key)
@@ -299,7 +307,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
             value = value.decode("utf8")
         return self._roles_from_value(value)
 
-    def find_best_tier(self, tiers, userroles):
+    def find_best_tier(self, tiers: list[dict], userroles: set[str]) -> str:
         for t in tiers:
             roles = t.get("allowed", [])
             if not roles:
@@ -312,13 +320,13 @@ class RulesAuthorizer(_AbstractAuthorizer):
         # No tier is possible with current roles, deny
         return ""
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> bool:
         # Now we can check info.auth_rules
         # Protected if there's an 'allowed' key, with a non-false value
         logger.debug("Called is_protected with %r", info.auth_rules)
         return bool(info.auth_rules.get("allowed"))
 
-    def is_authorized(self, info, request):
+    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
         try:
             roles = info.auth_rules["allowed"]
         except KeyError:
@@ -341,7 +349,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
             return {"status": "redirect", "location": f"{loc}/info.json"}
         return {"status": "deny"}
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> dict:
         extra_info = info.auth_rules.get("extraInfo", {})
 
         try:
@@ -353,10 +361,10 @@ class RulesAuthorizer(_AbstractAuthorizer):
         # for URIs instead.
 
         if not self.cookie_service:
-            raise AuthorizerException("No cookie service for authentication")
+            raise AuthorizerError("No cookie service for authentication")
 
         if not self.token_service:
-            raise AuthorizerException("No token service for authentication")
+            raise AuthorizerError("No token service for authentication")
 
         token_service = {
             "@context": self.context,
@@ -383,13 +391,13 @@ class ExternalAuthorizer(_AbstractAuthorizer):
 
     # Should pass in options/info from resolver!
 
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         super().__init__(config)
         self.authorized_url = config.get("authorized_url", "")
         self.protected_url = config.get("protected_url", "")
         self.services_url = config.get("services_url", "")
 
-    def is_protected(self, info):
+    def is_protected(self, info: ImageInfo) -> None:
         # http://somewhere.org/path/to/service
         # using POST to ensure data doesn't end up in logs
         data = {
@@ -398,7 +406,7 @@ class ExternalAuthorizer(_AbstractAuthorizer):
         }
         requests.post(self.protected_url, data=data)
 
-    def is_authorized(self, info, cookie="", token=""):
+    def is_authorized(self, info: ImageInfo, cookie: str = "", token: str = "") -> None:
         data = {
             "id": info.ident,
             "fp": info.src_img_fp,
@@ -407,7 +415,7 @@ class ExternalAuthorizer(_AbstractAuthorizer):
         }
         requests.post(self.authorized_url, data=data)
 
-    def get_services_info(self, info):
+    def get_services_info(self, info: ImageInfo) -> None:
         data = {
             "id": info.ident,
             "fp": info.src_img_fp,

@@ -5,6 +5,8 @@ webapp.py
 Implements IIIF 2.0 <http://iiif.io/api/image/2.0/> level 2
 """
 
+from __future__ import annotations
+
 import logging
 import os
 import re
@@ -12,9 +14,10 @@ import sys
 from datetime import datetime
 from decimal import getcontext
 from logging.handlers import RotatingFileHandler
-from os import path, unlink
+from pathlib import Path
 from subprocess import CalledProcessError
 from tempfile import NamedTemporaryFile
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 sys.path.append(".")
@@ -25,24 +28,31 @@ from werkzeug.http import http_date, parse_date
 from werkzeug.wrappers import Request, Response
 
 from loris import constants, img, transforms
-from loris.img_info import InfoCache
+from loris.img_info import ImageInfo, InfoCache
 from loris.loris_exception import (
     ConfigError,
-    ImageInfoException,
-    RequestException,
-    ResolverException,
-    SyntaxException,
-    TransformException,
+    IIIFSyntaxError,
+    ImageInfoError,
+    RequestError,
+    ResolverError,
+    TransformError,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from loris.authorizer import _AbstractAuthorizer
+    from loris.resolver import _AbstractResolver
+    from loris.transforms import _AbstractTransformer
 
 getcontext().prec = 25  # Decimal precision. This should be plenty.
 
 
-def get_debug_config(debug_jp2_transformer):
+def get_debug_config(debug_jp2_transformer: str) -> ConfigObj:
     # change a few things, read the config and set up logging
-    project_dp = path.dirname(path.dirname(path.realpath(__file__)))
-    data_directory = path.join(project_dp, "loris", "data")
-    config_file_path = path.join(data_directory, "loris.conf")
+    project_dp = Path(__file__).resolve().parent.parent
+    data_directory = project_dp / "loris" / "data"
+    config_file_path = str(data_directory / "loris.conf")
 
     config = read_config(config_file_path)
 
@@ -50,26 +60,26 @@ def get_debug_config(debug_jp2_transformer):
     config["logging"]["log_level"] = "DEBUG"
 
     # override some stuff to look at relative or tmp directories.
-    config["loris.Loris"]["www_dp"] = path.join(data_directory, "www")
+    config["loris.Loris"]["www_dp"] = str(data_directory / "www")
     config["loris.Loris"]["tmp_dp"] = "/tmp/loris/tmp"
     config["loris.Loris"]["enable_caching"] = True
     config["img.ImageCache"]["cache_dp"] = "/tmp/loris/cache/img"
     config["img_info.InfoCache"]["cache_dp"] = "/tmp/loris/cache/info"
     config["resolver"]["impl"] = "loris.resolver.SimpleFSResolver"
-    config["resolver"]["src_img_root"] = path.join(project_dp, "tests", "img")
+    config["resolver"]["src_img_root"] = str(project_dp / "tests" / "img")
     config["transforms"]["target_formats"] = ["jpg", "png", "gif", "webp", "tif"]
 
     if debug_jp2_transformer == "opj":
-        config["transforms"]["jp2"]["impl"] = "OPJ_JP2Transformer"
+        config["transforms"]["jp2"]["impl"] = "OPJJP2Transformer"
         config["transforms"]["jp2"]["opj_decompress"] = "/usr/bin/opj_decompress"
     elif debug_jp2_transformer == "kdu":
         from loris.transforms import KakaduJP2Transformer
 
         config["transforms"]["jp2"]["impl"] = "KakaduJP2Transformer"
         kdu_expand = KakaduJP2Transformer.local_kdu_expand_path()
-        config["transforms"]["jp2"]["kdu_expand"] = path.join(project_dp, kdu_expand)
+        config["transforms"]["jp2"]["kdu_expand"] = str(project_dp / kdu_expand)
         libkdu_dir = KakaduJP2Transformer.local_libkdu_dir()
-        config["transforms"]["jp2"]["kdu_libs"] = path.join(project_dp, libkdu_dir)
+        config["transforms"]["jp2"]["kdu_libs"] = str(project_dp / libkdu_dir)
     else:
         raise ConfigError(f"Unrecognized debug JP2 transformer: {debug_jp2_transformer!r}")
 
@@ -84,13 +94,13 @@ def get_debug_config(debug_jp2_transformer):
     return config
 
 
-def create_app(debug=False, debug_jp2_transformer="kdu", config_file_path=""):
+def create_app(debug: bool = False, debug_jp2_transformer: str = "kdu", config_file_path: str = "") -> Loris:
     config = get_debug_config(debug_jp2_transformer) if debug else read_config(config_file_path)
 
     return Loris(config)
 
 
-def read_config(config_file_path):
+def read_config(config_file_path: str) -> ConfigObj:
     config = ConfigObj(config_file_path, unrepr=True, interpolation="template")
     # add the OS environment variables as the DEFAULT section to support
     # interpolating their values into other keys
@@ -100,7 +110,7 @@ def read_config(config_file_path):
     return config
 
 
-def _validate_logging_config(config) -> None:
+def _validate_logging_config(config: dict) -> None:
     """
     Validate the logging config before setting up a logger.
     """
@@ -126,7 +136,7 @@ def _validate_logging_config(config) -> None:
             )
 
 
-def configure_logging(config):
+def configure_logging(config: dict) -> logging.Logger:
     _validate_logging_config(config)
 
     logger = logging.getLogger()
@@ -140,7 +150,7 @@ def configure_logging(config):
 
     if not getattr(logger, "handler_set", None):
         if config["log_to"] == "file":
-            fp = "{}.log".format(path.join(config["log_dir"], "loris"))
+            fp = "{}.log".format(Path(config["log_dir"]) / "loris")
             handler = RotatingFileHandler(
                 fp, maxBytes=config["max_size"], backupCount=config["max_backups"], delay=True
             )
@@ -162,7 +172,7 @@ def configure_logging(config):
             logger.addHandler(out_handler)
         else:
             # This should be protected by ``_validate_logging_config()``.
-            assert False, "Should not be reachable"
+            raise AssertionError("Should not be reachable")
 
         logger.handler_set = True
     return logger
@@ -171,14 +181,14 @@ def configure_logging(config):
 class StdErrFilter(logging.Filter):
     """Logging filter for stderr"""
 
-    def filter(self, record):
+    def filter(self, record: logging.LogRecord) -> int:
         return 1 if record.levelno >= 30 else 0
 
 
 class StdOutFilter(logging.Filter):
     """Logging filter for stdout"""
 
-    def filter(self, record):
+    def filter(self, record: logging.LogRecord) -> int:
         return 1 if record.levelno <= 20 else 0
 
 
@@ -190,11 +200,11 @@ class LorisResponse(Response):
     See: http://werkzeug.pocoo.org/docs/wrappers/#werkzeug.wrappers.Response
     """
 
-    def __init__(self, response=None, status=None, content_type=None):
+    def __init__(self, response: str | None = None, status: int | None = None, content_type: str | None = None) -> None:
         super().__init__(response=response, status=status, content_type=content_type)
         self.headers["Link"] = f'<{constants.COMPLIANCE}>;rel="profile"'
 
-    def set_acao(self, request, regex=None):
+    def set_acao(self, request: Request, regex: re.Pattern[str] | None = None) -> None:
         if regex:
             if regex.search(request.url_root):
                 self.headers["Access-Control-Allow-Origin"] = request.url_root
@@ -205,30 +215,30 @@ class LorisResponse(Response):
 
 
 class BadRequestResponse(LorisResponse):
-    def __init__(self, message=None):
+    def __init__(self, message: str | None = None) -> None:
         if message is None:
             message = "request does not match the IIIF syntax"
         status = 400
-        message = "Bad Request: %s (%d)" % (message, status)
+        message = f"Bad Request: {message} ({status:d})"
         super().__init__(message, status, "text/plain")
 
 
 class NotFoundResponse(LorisResponse):
-    def __init__(self, message):
+    def __init__(self, message: str) -> None:
         status = 404
-        message = "Not Found: %s (%d)" % (message, status)
+        message = f"Not Found: {message} ({status:d})"
         super().__init__(message, status, "text/plain")
 
 
 class ServerSideErrorResponse(LorisResponse):
-    def __init__(self, message):
+    def __init__(self, message: str | ImageInfoError) -> None:
         status = 500
-        message = "Server Side Error: %s (%d)" % (message, status)
+        message = f"Server Side Error: {message} ({status:d})"
         super().__init__(message, status, "text/plain")
 
 
 class LorisRequest:
-    def __init__(self, request, redirect_id_slash_to_info=True, proxy_path=None):
+    def __init__(self, request: Request, redirect_id_slash_to_info: bool = True, proxy_path: str | None = None) -> None:
         # make sure path is unquoted, so we know what we're working with
         self._path = unquote(request.path)
         self._request = request
@@ -237,7 +247,7 @@ class LorisRequest:
         self._dissect_uri()
 
     @property
-    def base_uri(self):
+    def base_uri(self) -> str:
         if self._proxy_path is not None:
             uri = f"{self._proxy_path}{self.ident}"
         elif self._request.script_root != "":
@@ -300,7 +310,7 @@ class LorisRequest:
             self.request_type = "redirect_info"
 
 
-def set_content_disposition_header(image_request, response):
+def set_content_disposition_header(image_request: img.ImageRequest, response: LorisResponse) -> None:
     """
     Set the HTTP Content-Disposition header.
 
@@ -327,7 +337,7 @@ def set_content_disposition_header(image_request, response):
 
 
 class Loris:
-    def __init__(self, app_configs={}):
+    def __init__(self, app_configs: dict = {}) -> None:
         """The WSGI Application.
         Args:
             app_configs ({}):
@@ -348,7 +358,7 @@ class Loris:
         self.tmp_dp = _loris_config["tmp_dp"]
 
         try:
-            os.makedirs(self.tmp_dp, exist_ok=True)
+            Path(self.tmp_dp).mkdir(parents=True, exist_ok=True)
         except Exception as exc:
             raise ConfigError(f"Error creating tmp_dp {self.tmp_dp}: {exc!r}")
 
@@ -371,7 +381,7 @@ class Loris:
             cache_dp = self.app_configs["img.ImageCache"]["cache_dp"]
             self.img_cache = img.ImageCache(cache_dp)
 
-    def _load_transformers(self):
+    def _load_transformers(self) -> dict[str, _AbstractTransformer]:
         tforms = self.app_configs["transforms"]
         source_formats = [k for k in tforms if isinstance(tforms[k], dict)]
         self.logger.debug("Source formats: %r", source_formats)
@@ -393,41 +403,41 @@ class Loris:
             transformers[sf] = self._load_transformer(config)
         return transformers
 
-    def _load_transformer(self, config):
-        Klass = getattr(transforms, config["impl"])
-        instance = Klass(config)
+    def _load_transformer(self, config: dict) -> _AbstractTransformer:
+        transformer_class = getattr(transforms, config["impl"])
+        instance = transformer_class(config)
         self.logger.debug("Loaded Transformer %s", config["impl"])
         return instance
 
-    def _load_resolver(self):
+    def _load_resolver(self) -> _AbstractResolver:
         impl = self.app_configs["resolver"]["impl"]
-        ResolverClass = self._import_class(impl)
+        resolver_class = self._import_class(impl)
         resolver_config = self.app_configs["resolver"]
-        return ResolverClass(resolver_config)
+        return resolver_class(resolver_config)
 
-    def _load_authorizer(self):
+    def _load_authorizer(self) -> _AbstractAuthorizer | None:
         try:
             impl = self.app_configs["authorizer"]["impl"]
         except KeyError:
             return None
         else:
-            AuthorizerClass = self._import_class(impl)
-            return AuthorizerClass(self.app_configs["authorizer"])
+            authorizer_class = self._import_class(impl)
+            return authorizer_class(self.app_configs["authorizer"])
 
-    def _import_class(self, qname):
+    def _import_class(self, qname: str) -> type:
         """Imports a class AND returns it (the class, not an instance)."""
         module_name = ".".join(qname.split(".")[:-1])
-        class_name = qname.split(".")[-1]
+        class_name = qname.rsplit(".", maxsplit=1)[-1]
         module = __import__(module_name, fromlist=[class_name])
         self.logger.debug("Imported %s", qname)
         return getattr(module, class_name)
 
-    def wsgi_app(self, environ, start_response):
+    def wsgi_app(self, environ: dict, start_response: Callable) -> Iterable[bytes]:
         request = Request(environ)
         response = self.route(request)
         return response(environ, start_response)
 
-    def route(self, request):
+    def route(self, request: Request) -> Response:  # noqa: PLR0911
         loris_request = LorisRequest(request, self.redirect_id_slash_to_info, self.proxy_path)
         request_type = loris_request.request_type
 
@@ -476,37 +486,37 @@ class Loris:
 
         return self.get_img(request, ident, region, size, rotation, quality, fmt, base_uri)
 
-    def __call__(self, environ, start_response):
+    def __call__(self, environ: dict, start_response: Callable) -> Iterable[bytes]:
         """
         This makes Loris executable.
         """
         return self.wsgi_app(environ, start_response)
 
-    def get_index(self, request):
+    def get_index(self, request: Request) -> Response:
         """
         Just so there's something at /.
         """
-        f = open(path.join(self.www_dp, "index.txt"), "rb")
+        f = (Path(self.www_dp) / "index.txt").open("rb")
         r = Response(f, content_type="text/plain")
         if self.enable_caching:
             r.add_etag()
             r.make_conditional(request)
         return r
 
-    def get_favicon(self, request):
-        f = path.join(self.www_dp, "icons", "loris-icon.png")
-        r = Response(open(f, "rb"), content_type="image/x-icon")
+    def get_favicon(self, request: Request) -> Response:
+        f = Path(self.www_dp) / "icons" / "loris-icon.png"
+        r = Response(f.open("rb"), content_type="image/x-icon")
         if self.enable_caching:
             r.add_etag()
             r.make_conditional(request)
         return r
 
-    def get_info(self, request, ident, base_uri):
+    def get_info(self, request: Request, ident: str, base_uri: str) -> LorisResponse:
         try:
             info, last_mod = self._get_info(ident, request, base_uri)
-        except ResolverException as re:
+        except ResolverError as re:
             return NotFoundResponse(str(re))
-        except ImageInfoException as ie:
+        except ImageInfoError as ie:
             return ServerSideErrorResponse(str(ie))
         except OSError as e:
             msg = f"{e} \n(This is likely a permissions problem)"
@@ -544,12 +554,12 @@ class Loris:
                     r.content_type = "application/ld+json"
                 else:
                     r.content_type = "application/json"
-                    l = '<http://iiif.io/api/image/2/context.json>;rel="http://www.w3.org/ns/json-ld#context";type="application/ld+json"'
-                    r.headers["Link"] = "{},{}".format(r.headers["Link"], l)
+                    context_link = '<http://iiif.io/api/image/2/context.json>;rel="http://www.w3.org/ns/json-ld#context";type="application/ld+json"'
+                    r.headers["Link"] = "{},{}".format(r.headers["Link"], context_link)
                 r.data = info.to_iiif_json(base_uri)
         return r
 
-    def _get_info(self, ident, request, base_uri):
+    def _get_info(self, ident: str, request: Request, base_uri: str) -> tuple[ImageInfo, datetime | None]:
         # return info from the cache if we can
         if self.enable_caching:
             try:
@@ -577,14 +587,26 @@ class Loris:
 
         return (info, last_mod)
 
-    def _set_canonical_link(self, request, response, image_request, image_info) -> None:
+    def _set_canonical_link(
+        self, request: Request, response: LorisResponse, image_request: img.ImageRequest, image_info: ImageInfo
+    ) -> None:
         root = self.proxy_path or request.url_root
 
         canonical_path = image_request.canonical_request_path(image_info)
         canonical_uri = f"{root}{canonical_path}"
         response.headers["Link"] = '{},<{}>;rel="canonical"'.format(response.headers["Link"], canonical_uri)
 
-    def get_img(self, request, ident, region, size, rotation, quality, target_fmt, base_uri):
+    def get_img(  # noqa: PLR0917, PLR0911
+        self,
+        request: Request,
+        ident: str,
+        region: str,
+        size: str,
+        rotation: str,
+        quality: str,
+        target_fmt: str,
+        base_uri: str,
+    ) -> LorisResponse:
         """Get an Image.
         Args:
             request (Request):
@@ -608,9 +630,9 @@ class Loris:
             # We need the info to check authorization,
             # ... still cheaper than always resolving as likely to be cached
             info = self._get_info(ident, request, base_uri)[0]
-        except ResolverException as re:
+        except ResolverError as re:
             return NotFoundResponse(str(re))
-        except ImageInfoException as ie:
+        except ImageInfoError as ie:
             return ServerSideErrorResponse(ie)
 
         if self.authorizer and self.authorizer.is_protected(info):
@@ -640,8 +662,8 @@ class Loris:
             r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
             r.status_code = 200
             r.last_modified = img_last_mod
-            r.headers["Content-Length"] = path.getsize(fp)
-            r.response = open(fp, "rb")
+            r.headers["Content-Length"] = Path(fp).stat().st_size
+            r.response = Path(fp).open("rb")  # noqa: SIM115
 
             # hand the Image object its info
             info = self._get_info(ident, request, base_uri)[0]
@@ -672,10 +694,10 @@ class Loris:
             # Make an image
             fp = self._make_image(image_request=image_request, image_info=info)
 
-        except TransformException as te:
+        except TransformError as te:
             self.logger.error(f"{ident} transform exception: {te}")
             return ServerSideErrorResponse("error generating derivative image: see log")
-        except (RequestException, SyntaxException) as e:
+        except (RequestError, IIIFSyntaxError) as e:
             return BadRequestResponse(str(e))
         except (OSError, CalledProcessError) as e:
             # CalledProcessError and IOError typically happen when there are
@@ -687,17 +709,17 @@ possible that there was a problem with the source file
             return ServerSideErrorResponse(msg)
         r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
         r.status_code = 200
-        r.last_modified = datetime.utcfromtimestamp(path.getctime(fp))
-        r.headers["Content-Length"] = path.getsize(fp)
+        r.last_modified = datetime.utcfromtimestamp(Path(fp).stat().st_ctime)
+        r.headers["Content-Length"] = Path(fp).stat().st_size
         self._set_canonical_link(request=request, response=r, image_request=image_request, image_info=info)
-        r.response = open(fp, "rb")
+        r.response = Path(fp).open("rb")  # noqa: SIM115
 
         if not self.enable_caching:
-            r.call_on_close(lambda: unlink(fp))
+            r.call_on_close(lambda: Path(fp).unlink())
 
         return r
 
-    def _make_image(self, image_request, image_info):
+    def _make_image(self, image_request: img.ImageRequest, image_info: ImageInfo) -> str:
         """Call the appropriate transformer to create the image.
 
         Args:
@@ -707,18 +729,18 @@ possible that there was a problem with the source file
             (str) the file path of the new image
 
         """
-        temp_file = NamedTemporaryFile(dir=self.tmp_dp, suffix=f".{image_request.format}", delete=False)
-        temp_fp = temp_file.name
+        with NamedTemporaryFile(dir=self.tmp_dp, suffix=f".{image_request.format}", delete=False) as temp_file:
+            temp_fp = temp_file.name
 
         try:
             transformer = self.transformers[image_info.src_format]
             transformer.transform(target_fp=temp_fp, image_request=image_request, image_info=image_info)
-            derivative_size = os.stat(temp_fp).st_size
+            derivative_size = Path(temp_fp).stat().st_size
             if derivative_size < 1:
                 self.logger.error(f"empty derivative file created for {image_info.src_img_fp}")
-                raise TransformException()
+                raise TransformError()
         except Exception:
-            unlink(temp_fp)
+            Path(temp_fp).unlink()
             raise
 
         if self.enable_caching:
@@ -731,9 +753,9 @@ if __name__ == "__main__":
 
     from werkzeug.serving import run_simple
 
-    project_dp = path.dirname(path.dirname(path.realpath(__file__)))
+    project_dp = Path(__file__).resolve().parent.parent
 
-    sys.path.append(path.join(project_dp))  # to find any local resolvers
+    sys.path.append(str(project_dp))  # to find any local resolvers
 
     app = create_app(debug=True)  # or 'opj'
 

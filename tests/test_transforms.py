@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 import operator
 import unittest
+from typing import TYPE_CHECKING
 
 import pytest
 from PIL import Image
+
+if TYPE_CHECKING:
+    from PIL.Image import Image  # noqa: TC004
 
 from loris import transforms
 from loris.loris_exception import ConfigError
@@ -16,7 +22,7 @@ class ColorConversionMixin:
     embedded color profile on an image.
     """
 
-    def _assert_can_edit_embedded_color_profile(self, ident, transformer, debug_config="kdu") -> None:
+    def _assert_can_edit_embedded_color_profile(self, ident: str, transformer: str, debug_config: str = "kdu") -> None:
         request_path = f"/{ident}/full/full/0/default.jpg"
 
         image_orig = self.request_image_from_client(request_path)
@@ -71,8 +77,8 @@ class ExampleTransformer(transforms._AbstractTransformer):
     pass
 
 
-class Test_AbstractTransformer:
-    def test_missing_transform_raises_not_implemented_error(self):
+class TestAbstractTransformer:
+    def test_missing_transform_raises_not_implemented_error(self) -> None:
         e = ExampleTransformer(
             config={
                 "target_formats": [],
@@ -91,12 +97,12 @@ class Test_AbstractTransformer:
             {"map_profile_to_srgb": True, "srgb_profile_fp": None},
         ],
     )
-    def test_bad_srgb_profile_fp_is_configerror(self, config):
+    def test_bad_srgb_profile_fp_is_configerror(self, config: dict) -> None:
         with pytest.raises(ConfigError) as err:
             ExampleTransformer(config=config)
         assert "you need to give the path to an sRGB color profile" in str(err.value)
 
-    def test_missing_littlecms_with_srgb_conversion_is_configerror(self):
+    def test_missing_littlecms_with_srgb_conversion_is_configerror(self) -> None:
         try:
             transforms.has_imagecms = False
             with pytest.raises(ConfigError) as err:
@@ -106,8 +112,8 @@ class Test_AbstractTransformer:
         assert "you need to install Pillow with LittleCMS support" in str(err.value)
 
 
-class UnitTest_KakaduJP2Transformer(unittest.TestCase):
-    def test_init(self):
+class UnitTestKakaduJP2Transformer(unittest.TestCase):
+    def test_init(self) -> None:
         config = {
             "kdu_expand": "",
             "num_threads": 4,
@@ -125,12 +131,12 @@ class UnitTest_KakaduJP2Transformer(unittest.TestCase):
         assert kdu_transformer.transform_timeout == 100
 
 
-class Test_KakaduJP2Transformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestMixin):
-    def setUp(self):
+class TestKakaduJP2Transformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestMixin):
+    def setUp(self) -> None:
         super().setUp()
         self.ident = self.test_jp2_color_id
 
-    def test_allows_jp2_upsample(self):
+    def test_allows_jp2_upsample(self) -> None:
         # Makes a request rather than building everything from scratch
         ident = self.test_jp2_color_id
         request_path = f"/{ident}/full/pct:110/0/default.jpg"
@@ -140,12 +146,12 @@ class Test_KakaduJP2Transformer(loris_t.LorisTest, ColorConversionMixin, _Resizi
 
         assert expected_dims == image.size
 
-    def test_can_edit_embedded_color_profile(self):
+    def test_can_edit_embedded_color_profile(self) -> None:
         self._assert_can_edit_embedded_color_profile(
             ident=self.test_jp2_with_embedded_profile_id, transformer="jp2", debug_config="kdu"
         )
 
-    def test_kdu_expand_error(self):
+    def test_kdu_expand_error(self) -> None:
         config = get_debug_config("kdu")
         config["transforms"]["jp2"]["kdu_expand"] = "lorisrandomzzz/kdu_expand"
         config["transforms"]["jp2"]["timeout"] = 1
@@ -157,12 +163,12 @@ class Test_KakaduJP2Transformer(loris_t.LorisTest, ColorConversionMixin, _Resizi
         assert "Server Side Error: error generating derivative image: see log (500)" in response.data.decode("utf8")
 
 
-class Test_OPJ_JP2Transformer(loris_t.LorisTest, ColorConversionMixin):
-    def setUp(self):
+class TestOPJJP2Transformer(loris_t.LorisTest, ColorConversionMixin):
+    def setUp(self) -> None:
         super().setUp()
         self.ident = self.test_jp2_color_id
 
-    def test_can_edit_embedded_color_profile(self):
+    def test_can_edit_embedded_color_profile(self) -> None:
         # By default, LorisTest uses the Kakadu transformer.  Switch to the
         # OPENJPEG transformer before we get the reference image.
         config = get_debug_config("opj")
@@ -172,7 +178,7 @@ class Test_OPJ_JP2Transformer(loris_t.LorisTest, ColorConversionMixin):
             ident=self.test_jp2_with_embedded_profile_id, transformer="jp2", debug_config="opj"
         )
 
-    def test_opj_decompress_error(self):
+    def test_opj_decompress_error(self) -> None:
         config = get_debug_config("opj")
         config["transforms"]["jp2"]["opj_decompress"] = "lorisrandomzzz/opj_decompress"
         config["transforms"]["jp2"]["timeout"] = 1
@@ -184,12 +190,12 @@ class Test_OPJ_JP2Transformer(loris_t.LorisTest, ColorConversionMixin):
         assert "Server Side Error: error generating derivative image: see log (500)" in response.data.decode("utf8")
 
 
-class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestMixin):
-    def setUp(self):
+class TestPILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestMixin):
+    def setUp(self) -> None:
         super().setUp()
         self.ident = self.test_jpeg_id
 
-    def test_png_rotate_has_alpha_transparency(self):
+    def test_png_rotate_has_alpha_transparency(self) -> None:
         ident = "test.png"
         rotate = "45"
         request_path = f"/{ident}/full/full/{rotate}/default.png"
@@ -216,7 +222,7 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
     (credit to tzot @ http://stackoverflow.com/users/6899/tzot)
     """
 
-    def get_alpha_channel(self, image):
+    def get_alpha_channel(self, image: Image) -> map | None:
 
         # Extract the alpha band from the image
         try:
@@ -227,10 +233,10 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         alpha_getter = operator.itemgetter(alpha_index)
         return map(alpha_getter, image.getdata())
 
-    def test_can_edit_embedded_color_profile(self):
+    def test_can_edit_embedded_color_profile(self) -> None:
         self._assert_can_edit_embedded_color_profile(ident=self.test_jpeg_with_embedded_profile_id, transformer="jpg")
 
-    def test_editing_embedded_color_profile_failure_is_not_error(self):
+    def test_editing_embedded_color_profile_failure_is_not_error(self) -> None:
         ident = self.test_jpeg_with_embedded_cmyk_profile_id
         request_path = f"/{ident}/full/full/0/default.jpg"
 
@@ -250,7 +256,7 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         # Now fetch the image, and check that it remains unmodified.
         assert image_orig.histogram() == image_converted.histogram()
 
-    def test_cropping_image_top_left_corner(self):
+    def test_cropping_image_top_left_corner(self) -> None:
         ident = self.test_jpeg_grid_id
         request_path = f"/{ident}/pct:0,0,45,45/full/0/default.jpg"
         image = self.request_image_from_client(request_path)
@@ -259,7 +265,7 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         # the pixels will be black.
         assert image.getcolors() == [(2916, (0, 0, 0))]
 
-    def test_cropping_image_top_right_corner(self):
+    def test_cropping_image_top_right_corner(self) -> None:
         ident = self.test_jpeg_grid_id
         request_path = f"/{ident}/pct:55,0,50,50/full/0/default.jpg"
         image = self.request_image_from_client(request_path)
@@ -269,7 +275,7 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         # halfway to avoid getting JPEG artefacts mixed in here.
         assert image.getcolors() == [(3240, (255, 255, 255))]
 
-    def test_rotation_and_mirroring(self):
+    def test_rotation_and_mirroring(self) -> None:
         ident = self.test_jpeg_grid_id
 
         # If we request the image without rotation, we expect to see a
@@ -294,40 +300,40 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         image = self.request_image_from_client(request_path)
         assert image.getpixel((0, 0)) == (255, 255, 255)
 
-    def test_can_request_gif_format(self):
+    def test_can_request_gif_format(self) -> None:
         ident = self.test_jpeg_id
         request_path = f"/{ident}/full/full/0/default.gif"
         image = self.request_image_from_client(request_path)
         assert image.format == "GIF"
 
-    def test_can_request_webp_format(self):
+    def test_can_request_webp_format(self) -> None:
         ident = self.test_jpeg_id
         request_path = f"/{ident}/full/full/0/default.webp"
         image = self.request_image_from_client(request_path)
         assert image.format == "WEBP"
 
-    def test_can_request_tif_format(self):
+    def test_can_request_tif_format(self) -> None:
         ident = self.test_jpeg_id
         request_path = f"/{ident}/full/full/0/default.tif"
         image = self.request_image_from_client(request_path)
         assert image.format == "TIFF"
 
-    def test_convert_to_bitonal_with_rotation_is_mode_LA(self):
+    def test_convert_to_bitonal_with_rotation_is_mode_la(self) -> None:
         request_path = f"/{self.ident}/full/full/45/bitonal.png"
         image = self.request_image_from_client(request_path)
         assert image.mode == "LA"
 
-    def test_convert_to_gray_with_rotation_is_mode_LA(self):
+    def test_convert_to_gray_with_rotation_is_mode_la(self) -> None:
         request_path = f"/{self.ident}/full/full/45/gray.png"
         image = self.request_image_from_client(request_path)
         assert image.mode == "LA"
 
-    def test_convert_to_gray_with_no_alpha_is_mode_L(self):
+    def test_convert_to_gray_with_no_alpha_is_mode_l(self) -> None:
         request_path = f"/{self.test_jpeg_id}/full/full/0/gray.jpg"
         image = self.request_image_from_client(request_path)
         assert image.mode == "L"
 
-    def test_jpeg_encoded_tif_can_be_retrieved(self):
+    def test_jpeg_encoded_tif_can_be_retrieved(self) -> None:
         # This checks an issue with Pillow where attempting to load
         # JPEG-compressed TIFFs.  The test file is taken from the test case
         # described in https://github.com/python-pillow/Pillow/issues/2926.
@@ -336,19 +342,19 @@ class Test_PILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTest
         request_path = "/ycbcr-jpeg.tiff/full/full/0/default.jpg"
         self.request_image_from_client(request_path)
 
-    def test_can_transform_transparent_png_as_nontransparent_format(self):
+    def test_can_transform_transparent_png_as_nontransparent_format(self) -> None:
         ident = "png_with_transparency.png"
         request_path = f"/{ident}/full/full/0/default.jpg"
         self.request_image_from_client(request_path)
 
-    def test_respects_pil_max_image_pixels(self):
+    def test_respects_pil_max_image_pixels(self) -> None:
         default_max_pixels = Image.MAX_IMAGE_PIXELS
         try:
             config = get_debug_config("kdu")
             config["transforms"]["pil_max_image_pixels"] = 1
             self.build_client_from_config(config)
+            request_path = f"/{self.ident}/full/300,300/0/default.jpg"
             with pytest.raises(Image.DecompressionBombError):
-                request_path = f"/{self.ident}/full/300,300/0/default.jpg"
                 self.request_image_from_client(request_path)
         finally:
             # Because we have to mutate a value in an external library

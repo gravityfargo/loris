@@ -3,11 +3,12 @@ import logging
 import os
 import shutil
 import uuid
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 
-def symlink(src, dst):
+def symlink(src: str, dst: str) -> None:
     """Create a symlink from ``src`` to ``dst``.
 
     Creates any required intermediate directories, and overrides any existing
@@ -18,16 +19,16 @@ def symlink(src, dst):
         logger.warn("Circular symlink requested from %s to %s; not creating symlink", src, dst)
         return
 
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    Path(dst).parent.mkdir(parents=True, exist_ok=True)
 
     # Shouldn't be the case, but helps with debugging.
     if os.path.lexists(dst):
-        os.unlink(dst)
+        Path(dst).unlink()
 
-    os.symlink(src, dst)
+    Path(dst).symlink_to(src)
 
 
-def safe_rename(src, dst):
+def safe_rename(src: str, dst: str) -> None:
     """Rename a file from ``src`` to ``dst``.
 
     We use a custom version rather than the standard library because we
@@ -49,7 +50,7 @@ def safe_rename(src, dst):
     """
     logger.debug("Renaming %r to %r", src, dst)
     try:
-        os.rename(src, dst)
+        Path(src).rename(dst)
     except OSError as err:
         logger.debug("Calling os.rename(%r, %r) failed with %r", src, dst, err)
 
@@ -65,13 +66,13 @@ def safe_rename(src, dst):
 
             # Then do an atomic rename onto the new name, and clean up the
             # source image.
-            os.rename(tmp_dst, dst)
-            os.unlink(src)
+            Path(tmp_dst).rename(dst)
+            Path(src).unlink()
         else:
             raise
 
 
-def decode_bytes(data):
+def decode_bytes(data: bytes) -> str:
     try:
         return data.decode("utf8")
     except UnicodeDecodeError:

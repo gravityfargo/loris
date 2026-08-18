@@ -2,14 +2,21 @@
 Superclass for integration tests.
 """
 
+from __future__ import annotations
+
 import unittest
 from io import BytesIO
 from logging import getLogger
-from os import listdir, path, unlink
+from pathlib import Path
 from shutil import rmtree
+from typing import TYPE_CHECKING
 
 from PIL import Image
 from werkzeug.test import Client
+
+if TYPE_CHECKING:
+    from PIL.Image import Image  # noqa: TC004
+    from configobj import ConfigObj
 
 from loris.webapp import Loris, get_debug_config
 
@@ -17,11 +24,11 @@ logger = getLogger(__name__)
 
 
 class LorisTest(unittest.TestCase):
-    def build_client_from_config(self, config):
+    def build_client_from_config(self, config: ConfigObj) -> None:
         self.app = Loris(config)
         self.client = Client(self.app)
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.URI_BASE = "http://localhost"
 
         # for SimpleHTTPResolver
@@ -34,13 +41,15 @@ class LorisTest(unittest.TestCase):
         self.build_client_from_config(config)
 
         # constant info about test images.
-        self.test_img_dir = path.join(path.abspath(path.dirname(__file__)), "img")
-        self.test_img_dir2 = path.join(path.abspath(path.dirname(__file__)), "img2")
-        test_json_dir = path.join(path.abspath(path.dirname(__file__)), "json")
-        test_icc_dir = path.join(path.abspath(path.dirname(__file__)), "icc")
+        test_img_dir = Path(__file__).parent.resolve() / "img"
+        test_img_dir2 = Path(__file__).parent.resolve() / "img2"
+        test_json_dir = Path(__file__).parent.resolve() / "json"
+        test_icc_dir = Path(__file__).parent.resolve() / "icc"
+        self.test_img_dir = str(test_img_dir)
+        self.test_img_dir2 = str(test_img_dir2)
 
-        self.test_jp2_color_fp = path.join(self.test_img_dir, "01", "02", "0001.jp2")
-        self.test_jp2_color_info_fp = path.join(test_json_dir, "01", "02", "0001.jp2", "info.json")
+        self.test_jp2_color_fp = str(test_img_dir / "01" / "02" / "0001.jp2")
+        self.test_jp2_color_info_fp = str(test_json_dir / "01" / "02" / "0001.jp2" / "info.json")
         self.test_jp2_color_fmt = "jp2"
         self.test_jp2_color_id = "01%2F02%2F0001.jp2"
         self.test_jp2_color_uri = f"{self.URI_BASE}/{self.test_jp2_color_id}"
@@ -57,7 +66,7 @@ class LorisTest(unittest.TestCase):
             {"height": 7200, "width": 5906},
         ]
 
-        self.test_jp2_gray_fp = path.join(self.test_img_dir, "01", "02", "gray.jp2")
+        self.test_jp2_gray_fp = str(test_img_dir / "01" / "02" / "gray.jp2")
         self.test_jp2_gray_fmt = "jp2"
         self.test_jp2_gray_id = "01%2F02%2Fgray.jp2"
         self.test_jp2_gray_uri = f"{self.URI_BASE}/{self.test_jp2_gray_id}"
@@ -73,26 +82,26 @@ class LorisTest(unittest.TestCase):
         ]
         self.test_jp2_gray_tiles = [{"width": 256, "scaleFactors": [1, 2, 4, 8, 16, 32, 64]}]
 
-        self.test_jpeg_fp = path.join(self.test_img_dir, "01", "03", "0001.jpg")
+        self.test_jpeg_fp = str(test_img_dir / "01" / "03" / "0001.jpg")
         self.test_jpeg_fmt = "jpg"
         self.test_jpeg_id = "01%2F03%2F0001.jpg"
         self.test_jpeg_uri = f"{self.URI_BASE}/{self.test_jpeg_id}"
         self.test_jpeg_dims = (3600, 2987)  # w,h
         self.test_jpeg_sizes = []
 
-        self.test_jpeg_grid_fp = path.join(self.test_img_dir, "black_white_grid.jpg")
+        self.test_jpeg_grid_fp = str(test_img_dir / "black_white_grid.jpg")
         self.test_jpeg_grid_id = "black_white_grid.jpg"
         self.test_jpeg_grid_dims = (120, 120)
 
-        self.test_tiff_fp = path.join(self.test_img_dir, "01", "04", "0001.tif")
+        self.test_tiff_fp = str(test_img_dir / "01" / "04" / "0001.tif")
         self.test_tiff_fmt = "tif"
         self.test_tiff_id = "01%2F04%2F0001.tif"
         self.test_tiff_uri = f"{self.URI_BASE}/{self.test_tiff_id}"
         self.test_tiff_dims = (839, 1080)
         self.test_tiff_sizes = []
 
-        self.test_png_fp = path.join(self.test_img_dir, "henneken.png")
-        self.test_png_fp2 = path.join(self.test_img_dir2, "henneken.png")
+        self.test_png_fp = str(test_img_dir / "henneken.png")
+        self.test_png_fp2 = str(test_img_dir2 / "henneken.png")
         self.test_png_fmt = "png"
         self.test_png_id = "henneken.png"
         self.test_png_uri = f"{self.URI_BASE}/{self.test_png_id}"
@@ -100,27 +109,27 @@ class LorisTest(unittest.TestCase):
         self.test_png_sizes = []
 
         self.test_altpng_id = "foo.png"
-        self.test_altpng_fp = path.join(self.test_img_dir2, "foo.png")
+        self.test_altpng_fp = str(test_img_dir2 / "foo.png")
 
         self.test_jp2_with_embedded_profile_id = "47102787.jp2"
-        self.test_jp2_with_embedded_profile_fp = path.join(self.test_img_dir, self.test_jp2_with_embedded_profile_id)
-        self.test_jp2_embedded_profile_copy_fp = path.join(test_icc_dir, "profile.icc")
+        self.test_jp2_with_embedded_profile_fp = str(test_img_dir / self.test_jp2_with_embedded_profile_id)
+        self.test_jp2_embedded_profile_copy_fp = str(test_icc_dir / "profile.icc")
         self.test_jp2_with_embedded_profile_fmt = "jp2"
         self.test_jp2_with_embedded_profile_uri = f"{self.URI_BASE}/{self.test_jp2_with_embedded_profile_id}"
 
         # A copy of 47102787.jp2, with the embedded color profile converted
         # to sRGB and saved as JPG.
-        self.test_jp2_with_embedded_profile_to_srgb_jpg_fp = path.join(self.test_img_dir, "47102787_to_srgb.jpg")
+        self.test_jp2_with_embedded_profile_to_srgb_jpg_fp = str(test_img_dir / "47102787_to_srgb.jpg")
 
         self.test_jpeg_with_embedded_profile_id = "jpeg_with_p3_profile.jpg"
-        self.test_jpeg_with_embedded_profile_fp = path.join(self.test_img_dir, self.test_jpeg_with_embedded_profile_id)
+        self.test_jpeg_with_embedded_profile_fp = str(test_img_dir / self.test_jpeg_with_embedded_profile_id)
 
         # A JPEG with an embedded CMYK profile.  Public domain image downloaded
         # from https://commons.wikimedia.org/wiki/File:Frog_logo_CMYK.jpg
         self.test_jpeg_with_embedded_cmyk_profile_id = "jpeg_with_cmyk_profile.jpg"
 
         self.test_jp2_with_precincts_id = "sul_precincts.jp2"
-        self.test_jp2_with_precincts_fp = path.join(self.test_img_dir, self.test_jp2_with_precincts_id)
+        self.test_jp2_with_precincts_fp = str(test_img_dir / self.test_jp2_with_precincts_id)
         self.test_jp2_with_precincts_fmt = "jp2"
         self.test_jp2_with_precincts_uri = f"{self.URI_BASE}/{self.test_jp2_with_precincts_id}"
         self.test_jp2_with_precincts_sizes = [
@@ -139,9 +148,9 @@ class LorisTest(unittest.TestCase):
 
         # An ICC v2 sRGB color profile.
         # Downloaded from http://www.color.org/srgbprofiles.xalter
-        self.srgb_color_profile_fp = path.join(test_icc_dir, "sRGB2014.icc")
+        self.srgb_color_profile_fp = str(test_icc_dir / "sRGB2014.icc")
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         # empty the cache
         dps = (
             self.SRC_IMAGE_CACHE,
@@ -150,19 +159,18 @@ class LorisTest(unittest.TestCase):
             self.app.tmp_dp,
         )
         for dp in dps:
-            if path.exists(dp):
-                for node in listdir(dp):
-                    p = path.join(dp, node)
-                    if path.isdir(p):
+            if Path(dp).exists():
+                for p in Path(dp).iterdir():
+                    if p.is_dir():
                         rmtree(p)
                         logger.debug("Removed %s", p)
                     else:  # TODO: make sure this covers symlinks
-                        unlink(p)
+                        p.unlink()
                         logger.debug("Removed %s", p)
                 rmtree(dp)
                 logger.debug("Removed %s", dp)
 
-    def request_image_from_client(self, request_path):
+    def request_image_from_client(self, request_path: str) -> Image:
         resp = self.client.get(request_path)
         assert resp.status_code == 200
 

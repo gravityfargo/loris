@@ -4,7 +4,7 @@ from loris import constants
 
 
 class TestImageRequest:
-    def test_valid_filenames(self):
+    def test_valid_filenames(self) -> None:
         self._assert_valid("/123.jpg/full/full/0/default.jpg")
 
     @pytest.mark.parametrize(
@@ -16,8 +16,8 @@ class TestImageRequest:
             "/a%b/full/full/0/default.jpg",
         ],
     )
-    def test_valid_special_characters(self, path):
+    def test_valid_special_characters(self, path: str) -> None:
         self._assert_valid(path)
 
-    def _assert_valid(self, path) -> None:
+    def _assert_valid(self, path: str) -> None:
         assert constants.IMAGE_RE.match(path) is not None

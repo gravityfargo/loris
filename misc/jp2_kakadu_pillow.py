@@ -3,6 +3,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 from PIL import Image
 from PIL.ImageFile import Parser
@@ -16,7 +17,7 @@ REDUCE = 0
 
 ### cmds, etc.
 pipe_fp = f"{TMP}/mypipe.bmp"
-kdu_cmd = "%s -i %s -o %s -num_threads 4 -reduce %d" % (KDU_EXPAND, INPUT_JP2, pipe_fp, REDUCE)
+kdu_cmd = f"{KDU_EXPAND} -i {INPUT_JP2} -o {pipe_fp} -num_threads 4 -reduce {REDUCE:d}"
 mkfifo_cmd = f"/usr/bin/mkfifo {pipe_fp}"
 rmfifo_cmd = f"/bin/rm {pipe_fp}"
 
@@ -31,7 +32,7 @@ kdu_expand_proc = subprocess.Popen(
 )
 
 # open the named pipe and parse the stream
-with open(pipe_fp, "rb") as f:
+with Path(pipe_fp).open("rb") as f:
     p = Parser()
     while True:
         s = f.read(1024)

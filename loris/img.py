@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import errno
-import os
 from datetime import datetime
 from logging import getLogger
 from os import path
+from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import quote_plus, unquote
 
 import attr
@@ -10,6 +13,9 @@ import attr
 from loris.identifiers import CacheNamer
 from loris.parameters import RegionParameter, RotationParameter, SizeParameter
 from loris.utils import safe_rename, symlink
+
+if TYPE_CHECKING:
+    from loris.img_info import ImageInfo
 
 logger = getLogger(__name__)
 
@@ -33,50 +39,50 @@ class ImageRequest:
     format = attr.ib()
 
     @property
-    def cache_path(self):
-        path = os.path.join(self.ident, self.region_value, self.size_value, self.rotation_value, self.quality)
+    def cache_path(self) -> str:
+        path = str(Path(self.ident) / self.region_value / self.size_value / self.rotation_value / self.quality)
         return f"{path}.{self.format}"
 
-    def canonical_cache_path(self, image_info):
-        path = os.path.join(
-            self.ident,
-            self.region_param(image_info).canonical_uri_value,
-            self.size_param(image_info).canonical_uri_value,
-            self.rotation_param().canonical_uri_value,
-            self.quality,
+    def canonical_cache_path(self, image_info: ImageInfo) -> str:
+        path = str(
+            Path(self.ident)
+            / self.region_param(image_info).canonical_uri_value
+            / self.size_param(image_info).canonical_uri_value
+            / self.rotation_param().canonical_uri_value
+            / self.quality
         )
         return f"{path}.{self.format}"
 
-    def is_canonical(self, image_info):
+    def is_canonical(self, image_info: ImageInfo) -> bool:
         return self.cache_path == self.canonical_cache_path(image_info)
 
     @property
-    def request_path(self):
-        path = os.path.join(
-            quote_plus(self.ident), self.region_value, self.size_value, self.rotation_value, self.quality
+    def request_path(self) -> str:
+        path = str(
+            Path(quote_plus(self.ident)) / self.region_value / self.size_value / self.rotation_value / self.quality
         )
         return f"{path}.{self.format}"
 
-    def canonical_request_path(self, image_info):
-        path = os.path.join(
-            quote_plus(self.ident),
-            self.region_param(image_info).canonical_uri_value,
-            self.size_param(image_info).canonical_uri_value,
-            self.rotation_param().canonical_uri_value,
-            self.quality,
+    def canonical_request_path(self, image_info: ImageInfo) -> str:
+        path = str(
+            Path(quote_plus(self.ident))
+            / self.region_param(image_info).canonical_uri_value
+            / self.size_param(image_info).canonical_uri_value
+            / self.rotation_param().canonical_uri_value
+            / self.quality
         )
         return f"{path}.{self.format}"
 
-    def region_param(self, image_info):
+    def region_param(self, image_info: ImageInfo) -> RegionParameter:
         return RegionParameter(uri_value=self.region_value, image_info=image_info)
 
-    def size_param(self, image_info):
+    def size_param(self, image_info: ImageInfo) -> SizeParameter:
         return SizeParameter(uri_value=self.size_value, region_parameter=self.region_param(image_info))
 
-    def rotation_param(self):
+    def rotation_param(self) -> RotationParameter:
         return RotationParameter(uri_value=self.rotation_value)
 
-    def request_resolution_too_large(self, max_size_above_full, image_info):
+    def request_resolution_too_large(self, max_size_above_full: int, image_info: ImageInfo) -> bool:
         if max_size_above_full == 0:
             return False
 
@@ -90,23 +96,23 @@ class ImageRequest:
 
 
 class ImageCache(dict):
-    def __init__(self, cache_root):
+    def __init__(self, cache_root: str) -> None:
         self.cache_root = cache_root
 
-    def __contains__(self, image_request):
-        return path.exists(self.get_request_cache_path(image_request))
+    def __contains__(self, image_request: ImageRequest) -> bool:
+        return Path(self.get_request_cache_path(image_request)).exists()
 
-    def __getitem__(self, image_request):
+    def __getitem__(self, image_request: ImageRequest) -> tuple[str, datetime]:
         try:
             cache_fp = self.get_request_cache_path(image_request)
-            last_mod = datetime.utcfromtimestamp(path.getmtime(cache_fp))
+            last_mod = datetime.utcfromtimestamp(Path(cache_fp).stat().st_mtime)
             return (cache_fp, last_mod)
         except OSError as err:
             if err.errno == errno.ENOENT:
                 raise KeyError(image_request)
             raise
 
-    def _store(self, image_request, image_info, canonical_fp) -> None:
+    def _store(self, image_request: ImageRequest, image_info: ImageInfo, canonical_fp: str) -> None:
         # Because we're working with files, it's more practical to put derived
         # images where the cache expects them when they are created (i.e. by
         # Loris#_make_image()), so __setitem__, as defined by the dict API
@@ -128,11 +134,11 @@ class ImageCache(dict):
             except Exception as e:
                 logger.warning(f"error creating image cache symlink: {e}\ncanonical_fp: {canonical_fp}")
 
-    def __delitem__(self, image_request):
+    def __delitem__(self, image_request: ImageRequest) -> None:
         # if we ever decide to start cleaning our own cache...
         pass
 
-    def get(self, image_request):
+    def get(self, image_request: ImageRequest) -> tuple[str, datetime] | None:
         """Returns (str, ):
         The path to the file or None if the file does not exist.
         """
@@ -141,23 +147,23 @@ class ImageCache(dict):
         except KeyError:
             return None
 
-    def get_request_cache_path(self, image_request):
+    def get_request_cache_path(self, image_request: ImageRequest) -> str:
         request_fp = image_request.cache_path
         cache_dir = CacheNamer.cache_directory_name(image_request.ident)
-        return path.realpath(path.join(self.cache_root, cache_dir, unquote(request_fp)))
+        return path.realpath(Path(self.cache_root) / cache_dir / unquote(request_fp))
 
-    def get_canonical_cache_path(self, image_request, image_info):
+    def get_canonical_cache_path(self, image_request: ImageRequest, image_info: ImageInfo) -> str:
         canonical_fp = image_request.canonical_cache_path(image_info=image_info)
         cache_dir = CacheNamer.cache_directory_name(image_request.ident)
-        return path.realpath(path.join(self.cache_root, cache_dir, unquote(canonical_fp)))
+        return path.realpath(Path(self.cache_root) / cache_dir / unquote(canonical_fp))
 
-    def create_dir_and_return_file_path(self, image_request, image_info):
+    def create_dir_and_return_file_path(self, image_request: ImageRequest, image_info: ImageInfo) -> str:
         target_fp = self.get_canonical_cache_path(image_request, image_info)
-        target_dp = path.dirname(target_fp)
-        os.makedirs(target_dp, exist_ok=True)
+        target_dp = Path(target_fp).parent
+        target_dp.mkdir(parents=True, exist_ok=True)
         return target_fp
 
-    def upsert(self, image_request, temp_fp, image_info):
+    def upsert(self, image_request: ImageRequest, temp_fp: str, image_info: ImageInfo) -> str:
         target_fp = self.create_dir_and_return_file_path(image_request=image_request, image_info=image_info)
         safe_rename(temp_fp, target_fp)
         self._store(image_request=image_request, image_info=image_info, canonical_fp=target_fp)

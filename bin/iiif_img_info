@@ -57,7 +57,7 @@ except IndexError:
     exit(EX_USAGE)
 
 if not exists(fp):
-    stderr.write("\n%s does not exist.\n\n" % (fp,))
+    stderr.write(f"\n{fp} does not exist.\n\n")
     exit(EX_NOINPUT)
 
 fmt = splitext(fp)[1][1:]
@@ -70,8 +70,8 @@ try:
     del info_dict['profile'][1]['supports']
     del info_dict['profile'][0]
 
-    stdout.write("%s\n" % (dumps(info_dict, sort_keys=True, indent=4),))
+    stdout.write(f"{dumps(info_dict, sort_keys=True, indent=4)}\n")
 except Exception as e:
-    stderr.write("\n%s\n\n" % (e,))
+    stderr.write(f"\n{e}\n\n")
     exit(EX_DATAERR)
 
