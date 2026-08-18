@@ -50,8 +50,8 @@ getcontext().prec = 25  # Decimal precision. This should be plenty.
 
 def get_debug_config(debug_jp2_transformer: str) -> ConfigObj:
     # change a few things, read the config and set up logging
-    project_dp = Path(__file__).resolve().parent.parent
-    data_directory = project_dp / "loris" / "data"
+    project_dp = Path(__file__).resolve().parents[2]
+    data_directory = Path(__file__).resolve().parent / "data"
     config_file_path = str(data_directory / "loris.conf")
 
     config = read_config(config_file_path)
