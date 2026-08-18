@@ -3,10 +3,11 @@ name = "loris"
 version = "3.2.1"
 description = "IIIF Image API 2.0 Level 2 compliant Image Server"
 readme = "README.md"
-license = "BSD-2-Clause"
 authors = [{ name = "Jon Stroop", email = "jpstroop@gmail.com" }]
 maintainers = [{ name = "Nathan Price", email = "nathan@modernleft.org" }]
-requires-python = ">=3.10"
+requires-python = ">=3.14"
+license = "BSD-2-Clause"
+license-files = ["LICENSE-*.txt"]
 dependencies = [
     "attrs==26.1.0",
     "configobj==5.0.9",
@@ -23,28 +24,19 @@ dependencies = [
 Homepage = "https://github.com/loris-imageserver/loris"
 
 [project.scripts]
-loris = "loris:main"
+"loris" = "loris:main"
 
 [build-system]
-requires = ["uv_build>=0.12.3,<0.13.0"]
+requires = ["uv_build>=0.12.0,<0.13.0"]
 build-backend = "uv_build"
-
-[tool.pytest.ini_options]
-addopts = [
-    "--maxfail=3",
-    "-q",
-    "--strict-markers",
-    "--cov",
-    "--cov-report=term-missing",
-    "-p",
-    "no:logging",
-]
-
 
 [dependency-groups]
 dev = [
     "hypothesis==6.165.10",
-    "pytest==9.1.1",
-    "pytest-cov==7.1.0",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "python-dotenv",
     "responses==0.26.2",
+    "ruff",
 ]

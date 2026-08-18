@@ -1,0 +1,74 @@
+fix = true
+indent-width = 4
+line-length = 120
+
+# Directories owned upstream. Reformatting vendored content creates spurious
+# diffs and makes a refresh unreviewable. Mirror whatever .prettierignore lists.
+extend-exclude = []
+
+[format]
+quote-style = "double"
+
+[lint]
+fixable = ["ALL"]
+ignore = [
+    "ANN002",  # missing-type-args
+    "ANN003",  # missing-type-kwargs
+    "ANN201",  # Missing return type annotation for public function
+    "ANN204",  # missing-return-type-special-method
+    "ANN401",  # any-type
+    "E265",    # no-space-after-block-comment
+    "PLR0912", # Too many branches in function body
+    "PLR0913", # Too many arguments in function definition
+    "PLR0915", # Too many statements in function body
+    "PLR2004", # magic-value-comparison
+    "PLC0415", # import-outside-top-level
+    "PLW2901", # redefined-loop-name
+]
+select = [
+    "ANN",  # flake8-annotations
+    "C4",   # flake8-comprehensions
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "FA",   # Enforce from __future__ import annotations
+    "I",    # isort
+    "ICN",  # Use common import conventions
+    "ISC",  # Good use of string concatenation
+    "N",    # pep8-naming
+    "NPY",  # Some numpy-specific things
+    "PIE",  # flake8-pie
+    "PL",   # Pylint
+    "PT",   # flake8-pytest-style
+    "PTH",  # flake8-use-pathlib
+    "RET",  # Good return practices
+    "SIM",  # flake8-simplify
+    "SLOT", # flake8-slots
+    "TC",   # Enforce importing certain types in a TYPE_CHECKING block
+    "TID",  # Some good import practices
+    "UP",   # Warn if certain things can changed due to newer Python versions
+    "W",    # pycodestyle
+]
+
+[lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+]
+# Typer evaluates a command's annotations at runtime to build its parameters
+runtime-evaluated-decorators = ["typer.Typer.command"]
+
+[lint.isort]
+case-sensitive = true
+
+[lint.per-file-ignores]
+"__init__.py" = ["E402"]
+"**/migrations/**" = [
+    "E501", # line too long (alembic-generated artifact)
+    "F401", # imported but unused (common in migrations)
+    "W291", # trailing whitespace (alembic-generated artifact)
+]
+"**/tests/**" = [
+    "E402",
+    "F401",    # imported but unused
+    "PLC0415", # import should be at top-level
+]
