@@ -402,25 +402,6 @@ class TestSimpleHTTPResolverIntegration(loris_t.LorisTest):
         assert self.app.resolver.resolve(self.app, ident="0001", base_uri="")
         assert self.app.resolver.is_resolvable(ident="0001")
 
-    @responses.activate
-    def test_without_extra_info(self) -> None:
-        self._mock_urls()
-
-        config = {
-            "cache_root": self.SRC_IMAGE_CACHE,
-            "source_prefix": "http://sample.sample/",
-            "source_suffix": "",
-            "default_format": "tif",
-            "head_resolvable": True,
-            "uri_resolvable": True,
-            "use_extra_info": False,
-        }
-        self.app.resolver = SimpleHTTPResolver(config)
-
-        assert self.app.resolver.resolve(self.app, ident="0001", base_uri="")
-        assert self.app.resolver.is_resolvable(ident="0001")
-
-
 class TestSimpleHTTPResolver:
     @pytest.mark.parametrize(("config", "expected_options"), check_options_test_cases)
     def test_request_options_self(self, config: dict, expected_options: dict) -> None:

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import tempfile
-import warnings
 from contextlib import closing
 from logging import getLogger
 from os.path import split
@@ -34,21 +33,6 @@ class _AbstractResolver:
     def __init__(self, config: dict) -> None:
         self.config = config
         if config:
-            # check for previous settings
-            if "use_extra_info" in self.config and "use_auth_rules" in self.config:
-                raise ConfigError(
-                    "You cannot set both use_extra_info and use_auth_rules. "
-                    "Please remove use_extra_info from your config."
-                )
-
-            if "use_extra_info" in self.config:
-                warnings.warn(
-                    "The use_extra_info field has been renamed to use_auth_rules and will be "
-                    "removed in a future version. Please update your config.",
-                    DeprecationWarning,
-                )
-                self.config["use_auth_rules"] = self.config["use_extra_info"]
-
             self.auth_rules_ext = self.config.get("auth_rules_ext", "rules.json")
             self.use_auth_rules = self.config.get("use_auth_rules", False)
 
