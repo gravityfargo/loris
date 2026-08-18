@@ -8,6 +8,7 @@ libraries without any further need to process the IIIF syntax.
 from __future__ import annotations
 
 import re
+from dataclasses import InitVar, dataclass, field
 from decimal import Decimal
 from logging import getLogger
 from math import floor
@@ -29,6 +30,7 @@ PIXEL_MODE = "pixel"
 DECIMAL_ONE = Decimal("1.0")
 
 
+@dataclass(slots=True, eq=False)
 class RegionParameter:
     """Internal representation of the region slice of an IIIF image URI.
 
@@ -50,41 +52,32 @@ class RegionParameter:
         decimal_h (Decimal)
     """
 
-    __slots__ = (
-        "uri_value",
-        "canonical_uri_value",
-        "pixel_x",
-        "decimal_x",
-        "pixel_y",
-        "decimal_y",
-        "pixel_w",
-        "decimal_w",
-        "pixel_h",
-        "decimal_h",
-        "mode",
-        "image_info",
-    )
+    uri_value: str
+    image_info: ImageInfo
+    canonical_uri_value: str = field(init=False)
+    pixel_x: int = field(init=False)
+    decimal_x: Decimal = field(init=False)
+    pixel_y: int = field(init=False)
+    decimal_y: Decimal = field(init=False)
+    pixel_w: int = field(init=False)
+    decimal_w: Decimal = field(init=False)
+    pixel_h: int = field(init=False)
+    decimal_h: Decimal = field(init=False)
+    mode: str = field(init=False)
 
     def __str__(self) -> str:
         return self.uri_value
 
-    def __init__(self, uri_value: str, image_info: ImageInfo) -> None:
+    def __post_init__(self) -> None:
         """Parse the uri_value into the object.
-
-        Args:
-            uri_value (str): The region slice of an IIIF image request URI.
-            image_info (ImageInfo)
 
         Raises:
             IIIFSyntaxError
             RequestError
         """
-        self.uri_value = uri_value
-        self.image_info = image_info
-
         self.mode = RegionParameter._mode_from_region_segment(self.uri_value, self.image_info)
 
-        logger.debug('Region mode is "%s" (from "%s")', self.mode, uri_value)
+        logger.debug('Region mode is "%s" (from "%s")', self.mode, self.uri_value)
 
         if self.mode == FULL_MODE:
             self._populate_slots_for_full()
@@ -146,9 +139,9 @@ class RegionParameter:
     def _populate_slots_for_full(self) -> None:
         self.canonical_uri_value = FULL_MODE
         self.pixel_x = 0
-        self.decimal_x = 0
+        self.decimal_x = Decimal(0)
         self.pixel_y = 0
-        self.decimal_y = 0
+        self.decimal_y = Decimal(0)
         self.pixel_w = self.image_info.width
         self.decimal_w = DECIMAL_ONE
         self.pixel_h = self.image_info.height
@@ -251,6 +244,7 @@ class RegionParameter:
         return Decimal(str(n)) / Decimal("100.0")
 
 
+@dataclass(slots=True, eq=False)
 class SizeParameter:
     """Internal representation of the size slice of an IIIF image URI.
 
@@ -272,9 +266,15 @@ class SizeParameter:
     PCT_MODE_REGEX = re.compile(r"^pct:(?P<percentage>[0-9]+(\.[0-9]+)?)$")
     PIXEL_MODE_REGEX = re.compile(r"^(?P<best_fit>!?)(?P<width>[0-9]*),(?P<height>[0-9]*)$")
 
-    __slots__ = ("uri_value", "canonical_uri_value", "mode", "force_aspect", "w", "h")
+    uri_value: str
+    region_parameter: InitVar[RegionParameter]
+    canonical_uri_value: str = field(init=False)
+    mode: str = field(init=False)
+    force_aspect: bool = field(init=False)
+    w: int = field(init=False)
+    h: int = field(init=False)
 
-    def __init__(self, uri_value: str, region_parameter: RegionParameter) -> None:
+    def __post_init__(self, region_parameter: RegionParameter) -> None:
         """Parse the URI slice into an object.
 
         Args:
@@ -287,9 +287,8 @@ class SizeParameter:
             IIIFSyntaxError
             RequestError
         """
-        self.uri_value = uri_value
         self.mode = SizeParameter.__mode_from_size_segment(self.uri_value)
-        logger.debug('Size mode is "%s" (from "%s")', self.mode, uri_value)
+        logger.debug('Size mode is "%s" (from "%s")', self.mode, self.uri_value)
 
         if self.mode == FULL_MODE:
             self.force_aspect = False
@@ -351,15 +350,15 @@ class SizeParameter:
 
         if (not best_fit) and request_w and (not request_h):
             self.force_aspect = False
-            self.w = Decimal(request_w)
+            w = Decimal(request_w)
             reduce_by = Decimal(request_w) / region_parameter.pixel_w
-            self.h = region_parameter.pixel_h * reduce_by
+            h = region_parameter.pixel_h * reduce_by
 
         elif (not best_fit) and (not request_w) and request_h:
             self.force_aspect = False
-            self.h = Decimal(request_h)
+            h = Decimal(request_h)
             reduce_by = Decimal(request_h) / region_parameter.pixel_h
-            self.w = region_parameter.pixel_w * reduce_by
+            w = region_parameter.pixel_w * reduce_by
 
         elif best_fit and request_w and request_h:
             self.force_aspect = False
@@ -367,25 +366,19 @@ class SizeParameter:
             ratio_w = Decimal(request_w) / region_parameter.pixel_w
             ratio_h = Decimal(request_h) / region_parameter.pixel_h
             ratio = min(ratio_w, ratio_h)
-            self.w = region_parameter.pixel_w * ratio
-            self.h = region_parameter.pixel_h * ratio
+            w = region_parameter.pixel_w * ratio
+            h = region_parameter.pixel_h * ratio
 
         elif request_w and request_h:
             self.force_aspect = True
-            self.w = Decimal(request_w)
-            self.h = Decimal(request_h)
+            w = Decimal(request_w)
+            h = Decimal(request_h)
 
         else:  # pragma: no cover
             raise AssertionError(f"Incomplete size data in URI: {self.uri_value!r}")
 
-        if 0 < self.h < DECIMAL_ONE:
-            self.h = 1
-        else:
-            self.h = int(self.h)
-        if 0 < self.w < DECIMAL_ONE:
-            self.w = 1
-        else:
-            self.w = int(self.w)
+        self.h = 1 if 0 < h < DECIMAL_ONE else int(h)
+        self.w = 1 if 0 < w < DECIMAL_ONE else int(w)
 
     @staticmethod
     def __mode_from_size_segment(size_segment: str) -> str:
@@ -420,6 +413,7 @@ class SizeParameter:
         return self.uri_value
 
 
+@dataclass(slots=True, eq=False)
 class RotationParameter:
     """Internal representation of the rotation slice of an IIIF image URI.
 
@@ -439,9 +433,12 @@ class RotationParameter:
 
     ROTATION_REGEX = re.compile(r"^(?P<mirror>!?)(?P<rotation>[\d.]+)$")
 
-    __slots__ = ("canonical_uri_value", "mirror", "rotation")
+    uri_value: InitVar[str]
+    canonical_uri_value: str = field(init=False)
+    mirror: bool = field(init=False)
+    rotation: str = field(init=False)
 
-    def __init__(self, uri_value: str) -> None:
+    def __post_init__(self, uri_value: str) -> None:
         """Take the uri value, and parse out mirror and rotation values.
         Args:
             uri_value (str): the rotation slice of the request URI.
