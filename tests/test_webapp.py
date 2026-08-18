@@ -1,7 +1,7 @@
 import json
 import os.path
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from time import sleep
 from unittest import TestCase
@@ -424,7 +424,7 @@ class InfoRequests(loris_t.LorisTest):
         assert resp.status_code == 304
 
         sleep(1)
-        dt = http_date(datetime.utcnow())  # ~2 seconds later
+        dt = http_date(datetime.now(UTC))  # ~2 seconds later
         headers = Headers([("if-modified-since", dt)])
         resp = self.client.get(to_get, headers=headers)
         assert resp.status_code == 304
@@ -512,7 +512,7 @@ class ImageRequests(loris_t.LorisTest):
         assert resp.status_code == 304
 
         sleep(1)
-        dt = http_date(datetime.utcnow())  # ~2 seconds later
+        dt = http_date(datetime.now(UTC))  # ~2 seconds later
         headers = Headers([("If-Modified-Since", dt)])
         resp = self.client.get(to_get, headers=headers)
         assert resp.status_code == 304
