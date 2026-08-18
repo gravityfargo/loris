@@ -402,6 +402,7 @@ class TestSimpleHTTPResolverIntegration(loris_t.LorisTest):
         assert self.app.resolver.resolve(self.app, ident="0001", base_uri="")
         assert self.app.resolver.is_resolvable(ident="0001")
 
+
 class TestSimpleHTTPResolver:
     @pytest.mark.parametrize(("config", "expected_options"), check_options_test_cases)
     def test_request_options_self(self, config: dict, expected_options: dict) -> None:

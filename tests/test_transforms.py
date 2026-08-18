@@ -1,14 +1,9 @@
 from __future__ import annotations
 
-import operator
 import unittest
-from typing import TYPE_CHECKING
 
 import pytest
 from PIL import Image
-
-if TYPE_CHECKING:
-    from PIL.Image import Image  # noqa: TC004
 
 from loris import transforms
 from loris.loris_exception import ConfigError
@@ -215,23 +210,11 @@ class TestPILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestM
 
         assert transparency
 
-    """
-    Return the alpha channel as a sequence of values
-
-    Source: http://stackoverflow.com/a/1963141/1255004
-    (credit to tzot @ http://stackoverflow.com/users/6899/tzot)
-    """
-
-    def get_alpha_channel(self, image: Image) -> map | None:
-
-        # Extract the alpha band from the image
-        try:
-            alpha_index = image.getbands().index("A")
-        except ValueError:
-            return None  # no alpha channel, presumably
-
-        alpha_getter = operator.itemgetter(alpha_index)
-        return map(alpha_getter, image.getdata())
+    def get_alpha_channel(self, image: Image) -> bytes | None:
+        """Return the alpha channel as a sequence of values, or None if there is no alpha channel."""
+        if "A" not in image.getbands():
+            return None
+        return image.getchannel("A").tobytes()
 
     def test_can_edit_embedded_color_profile(self) -> None:
         self._assert_can_edit_embedded_color_profile(ident=self.test_jpeg_with_embedded_profile_id, transformer="jpg")
