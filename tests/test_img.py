@@ -1,4 +1,4 @@
-import mock
+from unittest import mock
 from os.path import exists
 from os.path import islink
 from os.path import join

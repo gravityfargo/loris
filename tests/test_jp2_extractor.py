@@ -7,7 +7,7 @@ import pytest
 from loris.jp2_extractor import Dimensions, JP2Extractor, JP2ExtractionError
 
 
-@pytest.fixture
+@pytest.fixture(scope='module')
 def extractor():
     return JP2Extractor()
 
