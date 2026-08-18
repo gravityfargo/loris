@@ -10,38 +10,35 @@ class SimpleFSResolverTest(AbstractResolverTest, unittest.TestCase):
 
     def setUp(self):
         super(SimpleFSResolverTest, self).setUp()
-        self.img_dir = os.path.join(self.TEST_DIR, 'img')
+        self.img_dir = os.path.join(self.TEST_DIR, "img")
 
         single_config = {
-            'src_img_root': self.img_dir,
+            "src_img_root": self.img_dir,
         }
 
-        self.identifier = '01/02/0001.jp2'
-        self.not_identifier = 'DOES_NOT_EXIST.jp2'
+        self.identifier = "01/02/0001.jp2"
+        self.not_identifier = "DOES_NOT_EXIST.jp2"
         self.expected_filepath = os.path.join(self.img_dir, self.identifier)
-        self.expected_format = 'jp2'
+        self.expected_format = "jp2"
         self.resolver = resolver.SimpleFSResolver(single_config)
 
 
 class ExtensionNormalizingFSResolverTest(SimpleFSResolverTest):
-    '''The ExtensionNormalizingFSResolver is deprecated - see note in loris/resolvers.py.'''
+    """The ExtensionNormalizingFSResolver is deprecated - see note in loris/resolvers.py."""
 
     def setUp(self):
         super(ExtensionNormalizingFSResolverTest, self).setUp()
         single_config = {
-            'src_img_root': self.img_dir,
+            "src_img_root": self.img_dir,
         }
         self.resolver = resolver.ExtensionNormalizingFSResolver(single_config)
 
 
 class MultiSourceSimpleFSResolverTest(SimpleFSResolverTest):
-
     def setUp(self):
         super(MultiSourceSimpleFSResolverTest, self).setUp()
-        img_dir = os.path.join(self.TEST_DIR, 'img')
-        img_dir2 = os.path.join(self.TEST_DIR, 'img2')
+        img_dir = os.path.join(self.TEST_DIR, "img")
+        img_dir2 = os.path.join(self.TEST_DIR, "img2")
 
-        multiple_config = {
-            'src_img_roots': [img_dir2, img_dir]
-        }
+        multiple_config = {"src_img_roots": [img_dir2, img_dir]}
         self.resolver = resolver.SimpleFSResolver(multiple_config)

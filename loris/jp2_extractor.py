@@ -29,6 +29,7 @@ class Dimensions(object):
 
 class JP2ExtractionError(LorisException):
     """Raised for errors when extracting data from a JP2 image."""
+
     pass
 
 
@@ -45,12 +46,9 @@ def _parse_length(jp2, box_name):
     """
     length_field = jp2.read(4)
     try:
-        return struct.unpack('>I', length_field)[0]
+        return struct.unpack(">I", length_field)[0]
     except struct.error as err:
-        raise JP2ExtractionError(
-            "Error reading the length field in the %s box: %r" %
-            (box_name, err)
-        )
+        raise JP2ExtractionError("Error reading the length field in the %s box: %r" % (box_name, err))
 
 
 def _read_jp2_until_match(jp2, match):
@@ -59,9 +57,9 @@ def _read_jp2_until_match(jp2, match):
     at which point rewind so the stream starts just before ``match``.
     """
     window = collections.deque([], len(match))
-    while b''.join(window) != match:
+    while b"".join(window) != match:
         b = jp2.read(1)
-        c = struct.unpack('c', b)[0]
+        c = struct.unpack("c", b)[0]
         window.append(c)
 
     jp2.seek(-len(match), os.SEEK_CUR)
@@ -74,6 +72,7 @@ class JP2Extractor(object):
     This class is meant to be used as a mixin on ImageInfo, but is kept
     separately for easier testing.
     """
+
     __slots__ = ()
 
     def _check_signature_box(self, jp2):
@@ -87,7 +86,7 @@ class JP2Extractor(object):
 
         """
         signature = jp2.read(12)
-        if signature != b'\x00\x00\x00\x0c\x6a\x50\x20\x20\x0d\x0a\x87\x0a':
+        if signature != b"\x00\x00\x00\x0c\x6a\x50\x20\x20\x0d\x0a\x87\x0a":
             raise JP2ExtractionError("Bad signature box: %r" % signature)
 
     def _check_file_type_box(self, jp2):
@@ -105,19 +104,15 @@ class JP2Extractor(object):
         """
         # We should probably check the length is valid; in practice we don't
         # right now.
-        file_type_box_length = _parse_length(jp2, 'File Type')
+        file_type_box_length = _parse_length(jp2, "File Type")
 
         file_type = jp2.read(4)
-        if file_type != b'ftyp':
-            raise JP2ExtractionError(
-                "Bad type in the File Type box: %r" % file_type
-            )
+        if file_type != b"ftyp":
+            raise JP2ExtractionError("Bad type in the File Type box: %r" % file_type)
 
         file_brand = jp2.read(4)
-        if file_brand != b'jp2\040':
-            raise JP2ExtractionError(
-                "Bad brand in the File Type box: %r" % file_brand
-            )
+        if file_brand != b"jp2\040":
+            raise JP2ExtractionError("Bad brand in the File Type box: %r" % file_brand)
 
         # After the brand comes the minor version.  We don't care about the
         # value of this field (it should always be zero, and the spec says to
@@ -146,29 +141,23 @@ class JP2Extractor(object):
 
         See § I.5.3.1 for details.
         """
-        header_box_length = _parse_length(jp2, 'Image Header')
+        header_box_length = _parse_length(jp2, "Image Header")
         if header_box_length != 22:
-            raise JP2ExtractionError(
-                "Incorrect length in the Image Header box: %r" %
-                header_box_length
-            )
+            raise JP2ExtractionError("Incorrect length in the Image Header box: %r" % header_box_length)
 
         header_box_type = jp2.read(4)
-        if header_box_type != b'ihdr':
-            raise JP2ExtractionError(
-                "Bad type in the Image Header box: %r" % header_box_type
-            )
+        if header_box_type != b"ihdr":
+            raise JP2ExtractionError("Bad type in the Image Header box: %r" % header_box_type)
 
         height_bytes = jp2.read(4)
         width_bytes = jp2.read(4)
 
         try:
-            height = struct.unpack('>I', height_bytes)[0]
-            width = struct.unpack('>I', width_bytes)[0]
+            height = struct.unpack(">I", height_bytes)[0]
+            width = struct.unpack(">I", width_bytes)[0]
         except struct.error as err:
             raise JP2ExtractionError(
-                "Error parsing dimensions in the Image Header box: %s (%r, %r)"
-                % (err, height_bytes, width_bytes)
+                "Error parsing dimensions in the Image Header box: %s (%r, %r)" % (err, height_bytes, width_bytes)
             )
 
         # We've already consumed 16 bytes of the box reading the length, type,
@@ -205,14 +194,11 @@ class JP2Extractor(object):
 
         See § I.5.3.3 for details.
         """
-        colour_box_length = _parse_length(jp2, 'Colour Specification')
+        colour_box_length = _parse_length(jp2, "Colour Specification")
 
         colour_box_type = jp2.read(4)
-        if colour_box_type != b'colr':
-            raise JP2ExtractionError(
-                "Bad type in the Colour Specification box: %r" %
-                colour_box_type
-            )
+        if colour_box_type != b"colr":
+            raise JP2ExtractionError("Bad type in the Colour Specification box: %r" % colour_box_type)
 
         # First read METH.  Table I-9 tells us this has two legal values:
         #
@@ -223,8 +209,8 @@ class JP2Extractor(object):
         #
         # Other values are reserved for ISO use; in this case we should ignore
         # the entire box.
-        meth = struct.unpack('B', jp2.read(1))[0]
-        logger.debug('colr METH:   %d', meth)
+        meth = struct.unpack("B", jp2.read(1))[0]
+        logger.debug("colr METH:   %d", meth)
 
         if meth not in (1, 2):
             return ([], None)
@@ -232,10 +218,10 @@ class JP2Extractor(object):
         # Then read PREC and APPROX.  For both fields, the spec says the
         # value should be zero, and "conforming readers shall ignore
         # the value of this field", so we simply log the value and carry on.
-        prec = struct.unpack('b', jp2.read(1))[0]
-        approx = struct.unpack('B', jp2.read(1))[0]
-        logger.debug('colr PREC:   %d', prec)
-        logger.debug('colr APPROX: %d', prec)
+        prec = struct.unpack("b", jp2.read(1))[0]
+        approx = struct.unpack("B", jp2.read(1))[0]
+        logger.debug("colr PREC:   %d", prec)
+        logger.debug("colr APPROX: %d", prec)
 
         # Enumerated Colourspace.  We have an EnumCS field and then the end
         # of the box.  Table I-10 tells us this has two legal values:
@@ -249,17 +235,17 @@ class JP2Extractor(object):
         #   18  sYCC
         #
         if meth == 1:
-            enum_cs = struct.unpack('>I', jp2.read(4))[0]
-            logger.debug('colr EnumCS: %d', enum_cs)
+            enum_cs = struct.unpack(">I", jp2.read(4))[0]
+            logger.debug("colr EnumCS: %d", enum_cs)
 
             if enum_cs == 16:
-                return (['gray', 'color'], None)
+                return (["gray", "color"], None)
             elif enum_cs == 17:
-                return (['gray'], None)
+                return (["gray"], None)
             elif enum_cs == 18:
                 return ([], None)
             else:
-                logger.warn('EnumCS is not a recognised value: %d', enum_cs)
+                logger.warn("EnumCS is not a recognised value: %d", enum_cs)
                 return ([], None)
 
         # Restricted ICC profile.  We have a PROFILE field and then the end
@@ -272,15 +258,15 @@ class JP2Extractor(object):
         # opaque blob of binary data.
         elif meth == 2:
             profile_size_bytes = jp2.read(4)
-            profile_size = struct.unpack('>I', profile_size_bytes)[0]
-            logger.debug('ICC profile size: %d', profile_size)
+            profile_size = struct.unpack(">I", profile_size_bytes)[0]
+            logger.debug("ICC profile size: %d", profile_size)
 
             # We've already read four bytes for the size.
             profile_bytes = profile_size_bytes + jp2.read(profile_size - 4)
 
             # We're assuming that if you have an embedded colour profile,
             # you're working with colour images.
-            return (['gray', 'color'], profile_bytes)
+            return (["gray", "color"], profile_bytes)
 
         # This should be unreachable; we include it for completeness.
         else:  # unreachable
@@ -308,10 +294,8 @@ class JP2Extractor(object):
         See § A.5.1 for details.
         """
         marker_code = jp2.read(2)
-        if marker_code != b'\xFF\x51':
-            raise JP2ExtractionError(
-                "Bad marker code in the SIZ marker segment: %r" % marker_code
-            )
+        if marker_code != b"\xff\x51":
+            raise JP2ExtractionError("Bad marker code in the SIZ marker segment: %r" % marker_code)
 
         # Now we read through the irrelevant fields:
         #
@@ -326,8 +310,8 @@ class JP2Extractor(object):
         jp2.read(20)
 
         # Now we're on the XTsiz and YTsiz components, so read those.
-        xt_siz = struct.unpack('>I', jp2.read(4))[0]
-        yt_siz = struct.unpack('>I', jp2.read(4))[0]
+        xt_siz = struct.unpack(">I", jp2.read(4))[0]
+        yt_siz = struct.unpack(">I", jp2.read(4))[0]
 
         return Dimensions(width=xt_siz, height=yt_siz)
 
@@ -350,7 +334,7 @@ class JP2Extractor(object):
         # This is a superbox containing other boxes which contain (among other
         # things) information about the dimensions and color space of
         # the image.  The type of this box is 'jp2h'.
-        _read_jp2_until_match(jp2, b'jp2h')
+        _read_jp2_until_match(jp2, b"jp2h")
         jp2.read(4)
 
         # The first box is the Image Header box, which is *always* the first
@@ -369,16 +353,16 @@ class JP2Extractor(object):
         #
         # Note: a JP2 Header box may contain more than one colr box; for now
         # we only use the first and ignore the rest.
-        _read_jp2_until_match(jp2, b'colr')
+        _read_jp2_until_match(jp2, b"colr")
 
         # Then step back so we're at the start of the box, before the
         # 4-byte lenth.
         jp2.seek(-4, os.SEEK_CUR)
 
         qualities, profile_bytes = self._parse_colour_specification_box(jp2)
-        self.profile.description['qualities'] += qualities
+        self.profile.description["qualities"] += qualities
         self.color_profile_bytes = profile_bytes
-        logger.debug('qualities: %s', self.profile.description['qualities'])
+        logger.debug("qualities: %s", self.profile.description["qualities"])
 
         # This is all the information we need from the JP2 Header box.
 
@@ -391,31 +375,26 @@ class JP2Extractor(object):
         #
         # There is only one SIZ per codestream, so it suffices to find the
         # first instance (see § A.5).
-        _read_jp2_until_match(jp2, b'\xFF\x51')
+        _read_jp2_until_match(jp2, b"\xff\x51")
 
         tile_dimensions = self._parse_siz_marker_segment(jp2)
         if tile_dimensions.height == tile_dimensions.width:
-            self.tiles.append({
-                'width': tile_dimensions.width
-            })
+            self.tiles.append({"width": tile_dimensions.width})
         else:
-            self.tiles.append({
-                'width': tile_dimensions.width,
-                'height': tile_dimensions.height
-            })
+            self.tiles.append({"width": tile_dimensions.width, "height": tile_dimensions.height})
 
         scaleFactors = []
 
         window = deque(jp2.read(2), 2)
-        while ((window[0] != b'\xFF') or (window[1] != b'\x52')):  # (COD - required, see pg 14)
+        while (window[0] != b"\xff") or (window[1] != b"\x52"):  # (COD - required, see pg 14)
             window.append(jp2.read(1))
 
-        jp2.read(7) # through Lcod (16), Scod (8), SGcod (32)
+        jp2.read(7)  # through Lcod (16), Scod (8), SGcod (32)
         levels = int(struct.unpack(">B", jp2.read(1))[0])
         logger.debug("levels: %s", levels)
-        scaleFactors = [pow(2, l) for l in range(0,levels+1)]
-        self.tiles[0]['scaleFactors'] = scaleFactors
-        jp2.read(4) # through code block stuff
+        scaleFactors = [pow(2, l) for l in range(0, levels + 1)]
+        self.tiles[0]["scaleFactors"] = scaleFactors
+        jp2.read(4)  # through code block stuff
 
         # We may have precincts if Scod or Scoc = xxxx xxx0
         # But we don't need to examine as this is the last variable in the
@@ -425,28 +404,24 @@ class JP2Extractor(object):
         # marker = 0xFF5C)
         b = jp2.read(1)
         if ord(b) != 0xFF:
-            if self.tiles[0]['width'] == self.width \
-                and self.tiles[0].get('height') in (self.height, None):
+            if self.tiles[0]["width"] == self.width and self.tiles[0].get("height") in (self.height, None):
                 # Clear what we got above in SIZ and prefer this. This could
                 # technically break as it's possible to have precincts inside tiles.
                 # Let's wait for that to come up....
                 self.tiles = []
 
-                for level in range(levels+1):
-                    i = int(bin(struct.unpack(">B", b)[0])[2:].zfill(8),2)
-                    x = i&15
+                for level in range(levels + 1):
+                    i = int(bin(struct.unpack(">B", b)[0])[2:].zfill(8), 2)
+                    x = i & 15
                     y = i >> 4
                     w = 2**x
                     h = 2**y
                     b = jp2.read(1)
                     try:
-                        entry = next((i for i in self.tiles if i['width'] == w))
-                        entry['scaleFactors'].append(pow(2, level))
+                        entry = next((i for i in self.tiles if i["width"] == w))
+                        entry["scaleFactors"].append(pow(2, level))
                     except StopIteration:
-                        self.tiles.append({'width':w, 'scaleFactors':[pow(2, level)]})
+                        self.tiles.append({"width": w, "scaleFactors": [pow(2, level)]})
 
-        self.sizes = [
-            {'width': width, 'height': height}
-            for width, height in self.sizes_for_scales(scaleFactors)
-        ]
-        self.sizes.sort(key=lambda size: max([size['width'], size['height']]))
+        self.sizes = [{"width": width, "height": height} for width, height in self.sizes_for_scales(scaleFactors)]
+        self.sizes.sort(key=lambda size: max([size["width"], size["height"]]))

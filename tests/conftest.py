@@ -18,7 +18,7 @@ def reset_logger():
         logger.removeFilter(f)
 
     try:
-        delattr(logger, 'handler_set')
+        delattr(logger, "handler_set")
     except AttributeError:
         pass
 

@@ -1,5 +1,6 @@
 class LorisException(Exception):
     """Base exception class for all errors raised by Loris."""
+
     pass
 
 
@@ -29,4 +30,5 @@ class AuthorizerException(LorisException):
 
 class ConfigError(LorisException):
     """Raised for errors in the user config."""
+
     pass

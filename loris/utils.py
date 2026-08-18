@@ -16,9 +16,7 @@ def symlink(src, dst):
 
     """
     if src == dst:
-        logger.warn(
-            'Circular symlink requested from %s to %s; not creating symlink',
-            src, dst)
+        logger.warn("Circular symlink requested from %s to %s; not creating symlink", src, dst)
         return
 
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -50,11 +48,11 @@ def safe_rename(src, dst):
     So we try ``os.rename()``, but if we detect a cross-filesystem copy, we
     switch to ``shutil.move()`` with some wrappers to make it atomic.
     """
-    logger.debug('Renaming %r to %r', src, dst)
+    logger.debug("Renaming %r to %r", src, dst)
     try:
         os.rename(src, dst)
     except OSError as err:
-        logger.debug('Calling os.rename(%r, %r) failed with %r', src, dst, err)
+        logger.debug("Calling os.rename(%r, %r) failed with %r", src, dst, err)
 
         if err.errno == errno.EXDEV:
             # Generate a unique ID, and copy `<src>` to the target directory
@@ -63,7 +61,7 @@ def safe_rename(src, dst):
             # atomic.  We intersperse a random UUID so if different processes
             # are copying into `<dst>`, they don't overlap in their tmp copies.
             mole_id = uuid.uuid4()
-            tmp_dst = '%s.%s.tmp' % (dst, mole_id)
+            tmp_dst = "%s.%s.tmp" % (dst, mole_id)
             shutil.copyfile(src, tmp_dst)
 
             # Then do an atomic rename onto the new name, and clean up the
@@ -76,6 +74,6 @@ def safe_rename(src, dst):
 
 def decode_bytes(data):
     try:
-        return data.decode('utf8')
+        return data.decode("utf8")
     except UnicodeDecodeError:
-        return data.decode('latin1')
+        return data.decode("latin1")

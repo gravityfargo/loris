@@ -8,14 +8,14 @@ from loris import utils
 
 @pytest.fixture
 def src(tmpdir):
-    path = str(tmpdir.join('src.txt'))
-    open(path, 'wb').write(b'hello world')
+    path = str(tmpdir.join("src.txt"))
+    open(path, "wb").write(b"hello world")
     return path
 
 
 @pytest.fixture
 def dst(tmpdir):
-    return str(tmpdir.join('dst.txt'))
+    return str(tmpdir.join("dst.txt"))
 
 
 class TestSafeRename:
@@ -35,7 +35,7 @@ class TestSafeRename:
 
         assert not os.path.exists(src)
         assert os.path.exists(dst)
-        assert open(dst, 'rb').read() == b'hello world'
+        assert open(dst, "rb").read() == b"hello world"
 
     def test_if_error_is_unexpected_then_is_raised(self, src, dst):
         """
@@ -44,21 +44,20 @@ class TestSafeRename:
         """
         message = "Exception thrown in utils_t.py for TestRename"
         m = mock.Mock(side_effect=OSError(-1, message))
-        with mock.patch('loris.utils.os.rename', m):
+        with mock.patch("loris.utils.os.rename", m):
             with pytest.raises(OSError):
                 utils.safe_rename(src, dst)
 
 
 @pytest.fixture
 def symlink_src(tmpdir):
-    path = str(tmpdir.join('symlink_src'))
-    open(path, 'wb').write(b'I am a symlink')
+    path = str(tmpdir.join("symlink_src"))
+    open(path, "wb").write(b"I am a symlink")
     yield path
     os.unlink(path)
 
 
 class TestSymlink:
-
     @staticmethod
     def _assert_is_symlink(src, dst):
         assert os.path.exists(dst)
@@ -66,12 +65,12 @@ class TestSymlink:
         assert os.path.realpath(dst) == src
 
     def test_creates_symlink(self, symlink_src, tmpdir):
-        dst = str(tmpdir.join('foo'))
+        dst = str(tmpdir.join("foo"))
         utils.symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
 
     def test_creates_intermediate_directories(self, symlink_src, tmpdir):
-        dst = str(tmpdir.join('foo/bar/baz'))
+        dst = str(tmpdir.join("foo/bar/baz"))
         utils.symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
 
@@ -81,11 +80,11 @@ class TestSymlink:
 
     def test_old_symlink_is_replaced(self, symlink_src, tmpdir):
         # Create the dst, and write some text into it
-        dst = str(tmpdir.join('foo'))
-        open(dst, 'wb').write(b'I am the old file')
+        dst = str(tmpdir.join("foo"))
+        open(dst, "wb").write(b"I am the old file")
 
         # Now create a symlink to dst, and check it's become a symlink, and
         # the old contents are gone
         utils.symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
-        assert open(dst, 'wb') != b'I am the old file'
+        assert open(dst, "wb") != b"I am the old file"

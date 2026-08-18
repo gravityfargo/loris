@@ -24,6 +24,7 @@ class ImageRequest(object):
         /{identifier}/{region}/{size}/{rotation}/{quality}.{format}
 
     """
+
     ident = attr.ib(converter=unquote)
     region_value = attr.ib(converter=unquote)
     size_value = attr.ib(converter=unquote)
@@ -33,14 +34,8 @@ class ImageRequest(object):
 
     @property
     def cache_path(self):
-        path = os.path.join(
-            self.ident,
-            self.region_value,
-            self.size_value,
-            self.rotation_value,
-            self.quality
-        )
-        return '%s.%s' % (path, self.format)
+        path = os.path.join(self.ident, self.region_value, self.size_value, self.rotation_value, self.quality)
+        return "%s.%s" % (path, self.format)
 
     def canonical_cache_path(self, image_info):
         path = os.path.join(
@@ -48,9 +43,9 @@ class ImageRequest(object):
             self.region_param(image_info).canonical_uri_value,
             self.size_param(image_info).canonical_uri_value,
             self.rotation_param().canonical_uri_value,
-            self.quality
+            self.quality,
         )
-        return '%s.%s' % (path, self.format)
+        return "%s.%s" % (path, self.format)
 
     def is_canonical(self, image_info):
         return self.cache_path == self.canonical_cache_path(image_info)
@@ -58,13 +53,9 @@ class ImageRequest(object):
     @property
     def request_path(self):
         path = os.path.join(
-            quote_plus(self.ident),
-            self.region_value,
-            self.size_value,
-            self.rotation_value,
-            self.quality
+            quote_plus(self.ident), self.region_value, self.size_value, self.rotation_value, self.quality
         )
-        return '%s.%s' % (path, self.format)
+        return "%s.%s" % (path, self.format)
 
     def canonical_request_path(self, image_info):
         path = os.path.join(
@@ -72,21 +63,15 @@ class ImageRequest(object):
             self.region_param(image_info).canonical_uri_value,
             self.size_param(image_info).canonical_uri_value,
             self.rotation_param().canonical_uri_value,
-            self.quality
+            self.quality,
         )
-        return '%s.%s' % (path, self.format)
+        return "%s.%s" % (path, self.format)
 
     def region_param(self, image_info):
-        return RegionParameter(
-            uri_value=self.region_value,
-            image_info=image_info
-        )
+        return RegionParameter(uri_value=self.region_value, image_info=image_info)
 
     def size_param(self, image_info):
-        return SizeParameter(
-            uri_value=self.size_value,
-            region_parameter=self.region_param(image_info)
-        )
+        return SizeParameter(uri_value=self.size_value, region_parameter=self.region_param(image_info))
 
     def rotation_param(self):
         return RotationParameter(uri_value=self.rotation_value)
@@ -105,7 +90,6 @@ class ImageRequest(object):
 
 
 class ImageCache(dict):
-
     def __init__(self, cache_root):
         self.cache_root = cache_root
 
@@ -143,16 +127,16 @@ class ImageCache(dict):
                 requested_fp = self.get_request_cache_path(image_request)
                 symlink(src=canonical_fp, dst=requested_fp)
             except Exception as e:
-                logger.warning('error creating image cache symlink: %s\ncanonical_fp: %s' % (e, canonical_fp))
+                logger.warning("error creating image cache symlink: %s\ncanonical_fp: %s" % (e, canonical_fp))
 
     def __delitem__(self, image_request):
         # if we ever decide to start cleaning our own cache...
         pass
 
     def get(self, image_request):
-        '''Returns (str, ):
-            The path to the file or None if the file does not exist.
-        '''
+        """Returns (str, ):
+        The path to the file or None if the file does not exist.
+        """
         try:
             return self[image_request]
         except KeyError:
@@ -175,14 +159,7 @@ class ImageCache(dict):
         return target_fp
 
     def upsert(self, image_request, temp_fp, image_info):
-        target_fp = self.create_dir_and_return_file_path(
-            image_request=image_request,
-            image_info=image_info
-        )
+        target_fp = self.create_dir_and_return_file_path(image_request=image_request, image_info=image_info)
         safe_rename(temp_fp, target_fp)
-        self._store(
-            image_request=image_request,
-            image_info=image_info,
-            canonical_fp=target_fp
-        )
+        self._store(image_request=image_request, image_info=image_info, canonical_fp=target_fp)
         return target_fp

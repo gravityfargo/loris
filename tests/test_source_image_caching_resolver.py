@@ -7,23 +7,16 @@ from loris import resolver
 
 
 class SourceImageCachingResolverTest(AbstractResolverTest, unittest.TestCase):
-
     def setUp(self):
         super(SourceImageCachingResolverTest, self).setUp()
         tests_dir = os.path.dirname(os.path.realpath(__file__))
-        self.cache_dir = os.path.join(tests_dir, 'cache')
-        config = {
-            'source_root': os.path.join(tests_dir, 'img'),
-            'cache_root': self.cache_dir
-        }
+        self.cache_dir = os.path.join(tests_dir, "cache")
+        config = {"source_root": os.path.join(tests_dir, "img"), "cache_root": self.cache_dir}
 
-        self.identifier = '01/02/0001.jp2'
-        self.expected_filepath = os.path.join(
-                self.cache_dir,
-                self.identifier
-        )
-        self.not_identifier = 'DOES_NOT_EXIST.jp2'
-        self.expected_format = 'jp2'
+        self.identifier = "01/02/0001.jp2"
+        self.expected_filepath = os.path.join(self.cache_dir, self.identifier)
+        self.not_identifier = "DOES_NOT_EXIST.jp2"
+        self.expected_format = "jp2"
 
         self.resolver = resolver.SourceImageCachingResolver(config)
 

@@ -1,6 +1,7 @@
 """
 Utilities for dealing with identifiers.
 """
+
 import hashlib
 import os
 import re
@@ -15,6 +16,7 @@ class IdentRegexChecker(object):
     is invalid -- we can return a 404 faster.
 
     """
+
     def __init__(self, ident_regex):
         if ident_regex is not None:
             self.ident_regex = re.compile(ident_regex)
@@ -50,9 +52,9 @@ class CacheNamer(object):
         #
         # For example, '12345678' becomes '12/345/678'.
         #
-        ident_hash = hashlib.md5(ident.encode('utf8')).hexdigest()
+        ident_hash = hashlib.md5(ident.encode("utf8")).hexdigest()
 
-        dirnames = [ident_hash[0:2]] + [ident_hash[i:i+3] for i in range(2, len(ident_hash), 3)]
+        dirnames = [ident_hash[0:2]] + [ident_hash[i : i + 3] for i in range(2, len(ident_hash), 3)]
         return os.path.join(*tuple(dirnames))
 
     @staticmethod
@@ -63,12 +65,12 @@ class CacheNamer(object):
         """
         # Split our potential PID spaces.  Fedora Commons is the most likely
         # use case.
-        if not ident.startswith(('http://', 'https://')) and len(ident.split(':')) > 1:
-            cache_subroot = os.path.join(*tuple(ident.split(':')[:-1]))
-        elif ident.startswith(('http://', 'https://')):
-            cache_subroot = 'http'
+        if not ident.startswith(("http://", "https://")) and len(ident.split(":")) > 1:
+            cache_subroot = os.path.join(*tuple(ident.split(":")[:-1]))
+        elif ident.startswith(("http://", "https://")):
+            cache_subroot = "http"
         else:
-            cache_subroot = ''
+            cache_subroot = ""
 
         if cache_subroot:
             return os.path.join(cache_subroot, CacheNamer.ident_cache_name(ident))

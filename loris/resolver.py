@@ -2,6 +2,7 @@
 `resolver` -- Resolve Identifiers to Image Paths
 ================================================
 """
+
 from contextlib import closing
 import glob
 import json
@@ -27,20 +28,24 @@ logger = getLogger(__name__)
 
 
 class _AbstractResolver:
-
     def __init__(self, config):
         self.config = config
         if config:
             # check for previous settings
             if "use_extra_info" in self.config and "use_auth_rules" in self.config:
-                raise ConfigError("You cannot set both use_extra_info and use_auth_rules. Please remove use_extra_info from your config.")
+                raise ConfigError(
+                    "You cannot set both use_extra_info and use_auth_rules. Please remove use_extra_info from your config."
+                )
 
             if "use_extra_info" in self.config:
-                warnings.warn("The use_extra_info field has been renamed to use_auth_rules and will be removed in a future version. Please update your config.", DeprecationWarning)
+                warnings.warn(
+                    "The use_extra_info field has been renamed to use_auth_rules and will be removed in a future version. Please update your config.",
+                    DeprecationWarning,
+                )
                 self.config["use_auth_rules"] = self.config["use_extra_info"]
 
-            self.auth_rules_ext = self.config.get('auth_rules_ext', 'rules.json')
-            self.use_auth_rules = self.config.get('use_auth_rules', False)
+            self.auth_rules_ext = self.config.get("auth_rules_ext", "rules.json")
+            self.use_auth_rules = self.config.get("use_auth_rules", False)
 
     def is_resolvable(self, ident):
         """
@@ -55,7 +60,7 @@ class _AbstractResolver:
             bool
         """
         cn = self.__class__.__name__
-        raise NotImplementedError('is_resolvable() not implemented for %s' % (cn,))
+        raise NotImplementedError("is_resolvable() not implemented for %s" % (cn,))
 
     def resolve(self, app, ident, base_uri):
         """
@@ -72,7 +77,7 @@ class _AbstractResolver:
             ResolverException when something goes wrong...
         """
         cn = self.__class__.__name__
-        raise NotImplementedError('resolve() not implemented for %s' % (cn,))
+        raise NotImplementedError("resolve() not implemented for %s" % (cn,))
 
     def get_auth_rules(self, ident, source_fp):
         """
@@ -89,7 +94,7 @@ class _AbstractResolver:
         """
         if not self.use_auth_rules:
             return {}
-        xjsfp = source_fp.rsplit('.', 1)[0] + "." + self.auth_rules_ext
+        xjsfp = source_fp.rsplit(".", 1)[0] + "." + self.auth_rules_ext
         if exists(xjsfp):
             with open(xjsfp) as fh:
                 return json.load(fh)
@@ -97,14 +102,12 @@ class _AbstractResolver:
             return {}
 
     def format_from_ident(self, ident):
-        if ident.rfind('.') != -1:
-            extension = ident.split('.')[-1]
+        if ident.rfind(".") != -1:
+            extension = ident.split(".")[-1]
             if len(extension) < 5:
                 extension = extension.lower()
                 return constants.EXTENSION_MAP.get(extension, extension)
-        raise ResolverException(
-            "Format could not be determined for %r." % ident
-        )
+        raise ResolverException("Format could not be determined for %r." % ident)
 
 
 class SimpleFSResolver(_AbstractResolver):
@@ -116,13 +119,13 @@ class SimpleFSResolver(_AbstractResolver):
 
     def __init__(self, config):
         super(SimpleFSResolver, self).__init__(config)
-        if 'src_img_roots' in self.config:
-            self.source_roots = self.config['src_img_roots']
+        if "src_img_roots" in self.config:
+            self.source_roots = self.config["src_img_roots"]
         else:
-            self.source_roots = [self.config['src_img_root']]
+            self.source_roots = [self.config["src_img_root"]]
 
     def raise_404_for_ident(self, ident):
-        message = 'Source image not found for identifier: %s.' % (ident,)
+        message = "Source image not found for identifier: %s." % (ident,)
         raise ResolverException(message)
 
     def source_file_path(self, ident):
@@ -146,16 +149,17 @@ class SimpleFSResolver(_AbstractResolver):
 
 
 class ExtensionNormalizingFSResolver(SimpleFSResolver):
-    '''This Resolver is deprecated - when resolving the identifier to an image
+    """This Resolver is deprecated - when resolving the identifier to an image
     format, all resolvers now automatically normalize (lower-case) file
     extensions and map 4-letter .tiff & .jpeg extensions to the 3-letter tif
     & jpg image formats Loris uses.
-    '''
+    """
+
     pass
 
 
 class SimpleHTTPResolver(_AbstractResolver):
-    '''
+    """
     Example resolver that one might use if image files were coming from
     an http image store (like Fedora Commons). The first call to `resolve()`
     copies the source image into a local cache; subsequent calls use local
@@ -179,53 +183,53 @@ class SimpleHTTPResolver(_AbstractResolver):
      self-signed certificate.
      * `cert`, path to an SSL client certificate to use for authentication. If `cert` and `key` are both present, they take precedence over `user` and `pw` for authentication.
      * `key`, path to an SSL client key to use for authentication.
-    '''
+    """
+
     def __init__(self, config):
         super().__init__(config)
 
-        self.source_prefix = self.config.get('source_prefix', '')
+        self.source_prefix = self.config.get("source_prefix", "")
 
-        self.source_suffix = self.config.get('source_suffix', '')
+        self.source_suffix = self.config.get("source_suffix", "")
 
-        self.default_format = self.config.get('default_format', None)
+        self.default_format = self.config.get("default_format", None)
 
-        self.head_resolvable = self.config.get('head_resolvable', False)
+        self.head_resolvable = self.config.get("head_resolvable", False)
 
-        self.uri_resolvable = self.config.get('uri_resolvable', False)
+        self.uri_resolvable = self.config.get("uri_resolvable", False)
 
-        self.user = self.config.get('user', None)
+        self.user = self.config.get("user", None)
 
-        self.pw = self.config.get('pw', None)
+        self.pw = self.config.get("pw", None)
 
-        self.cert = self.config.get('cert', None)
+        self.cert = self.config.get("cert", None)
 
-        self.key = self.config.get('key', None)
+        self.key = self.config.get("key", None)
 
-        self.ssl_check = self.config.get('ssl_check', True)
+        self.ssl_check = self.config.get("ssl_check", True)
 
-        self._ident_regex_checker = IdentRegexChecker(
-            ident_regex=self.config.get('ident_regex')
-        )
+        self._ident_regex_checker = IdentRegexChecker(ident_regex=self.config.get("ident_regex"))
 
-        if 'cache_root' in self.config:
-            self.cache_root = self.config['cache_root']
+        if "cache_root" in self.config:
+            self.cache_root = self.config["cache_root"]
         else:
-            message = 'Configuration incomplete and cannot resolve. Missing setting for cache_root.'
+            message = "Configuration incomplete and cannot resolve. Missing setting for cache_root."
             raise ConfigError(message)
 
-        if not self.uri_resolvable and self.source_prefix == '':
-            message = 'Configuration incomplete and cannot resolve. Must either set uri_resolvable' \
-                      ' or source_prefix settings.'
+        if not self.uri_resolvable and self.source_prefix == "":
+            message = (
+                "Configuration incomplete and cannot resolve. Must either set uri_resolvable or source_prefix settings."
+            )
             raise ConfigError(message)
 
     def request_options(self):
         # parameters to pass to all head and get requests;
         options = {}
         if self.cert is not None and self.key is not None:
-            options['cert'] = (self.cert, self.key)
+            options["cert"] = (self.cert, self.key)
         if self.user is not None and self.pw is not None:
-            options['auth'] = (self.user, self.pw)
-        options['verify'] = self.ssl_check
+            options["auth"] = (self.user, self.pw)
+        options["verify"] = self.ssl_check
         return options
 
     def is_resolvable(self, ident):
@@ -262,15 +266,13 @@ class SimpleHTTPResolver(_AbstractResolver):
             return self.format_from_ident(ident)
 
     def _web_request_url(self, ident):
-        if ident.startswith(('http://', 'https://')) and self.uri_resolvable:
+        if ident.startswith(("http://", "https://")) and self.uri_resolvable:
             url = ident
         else:
             url = self.source_prefix + ident + self.source_suffix
-        if not url.startswith(('http://', 'https://')):
-            logger.warn('Bad URL request at %s for identifier: %s.', url, ident)
-            raise ResolverException(
-                "Bad URL request made for identifier: %r." % ident
-            )
+        if not url.startswith(("http://", "https://")):
+            logger.warn("Bad URL request at %s for identifier: %s.", url, ident)
+            raise ResolverException("Bad URL request made for identifier: %r." % ident)
         return (url, self.request_options())
 
     def cache_dir_path(self, ident):
@@ -287,18 +289,21 @@ class SimpleHTTPResolver(_AbstractResolver):
     def cached_file_for_ident(self, ident):
         cache_dir = self.cache_dir_path(ident)
         if exists(cache_dir):
-            files = glob.glob(join(cache_dir, 'loris_cache.*'))
+            files = glob.glob(join(cache_dir, "loris_cache.*"))
             if files:
                 return files[0]
         return None
 
     def cache_file_extension(self, ident, response):
-        if 'content-type' in response.headers:
+        if "content-type" in response.headers:
             try:
-                extension = self.get_format(ident, constants.FORMATS_BY_MEDIA_TYPE[response.headers['content-type']])
+                extension = self.get_format(ident, constants.FORMATS_BY_MEDIA_TYPE[response.headers["content-type"]])
             except KeyError:
-                logger.warn('Your server may be responding with incorrect content-types. Reported %s for ident %s.',
-                            response.headers['content-type'], ident)
+                logger.warn(
+                    "Your server may be responding with incorrect content-types. Reported %s for ident %s.",
+                    response.headers["content-type"],
+                    ident,
+                )
                 # Attempt without the content-type
                 extension = self.get_format(ident, None)
         else:
@@ -308,7 +313,7 @@ class SimpleHTTPResolver(_AbstractResolver):
     def copy_to_cache(self, ident):
         ident = unquote(ident)
 
-        #get source image and write to temporary file
+        # get source image and write to temporary file
         (source_url, options) = self._web_request_url(ident)
         assert source_url is not None
 
@@ -318,9 +323,10 @@ class SimpleHTTPResolver(_AbstractResolver):
         with closing(requests.get(source_url, stream=True, **options)) as response:
             if not response.ok:
                 logger.warn(
-                    "Source image not found at %s for identifier: %s. "
-                    "Status code returned: %s.",
-                    source_url, ident, response.status_code
+                    "Source image not found at %s for identifier: %s. Status code returned: %s.",
+                    source_url,
+                    ident,
+                    response.status_code,
                 )
                 raise ResolverException(
                     "Source image not found for identifier: %s. "
@@ -341,7 +347,7 @@ class SimpleHTTPResolver(_AbstractResolver):
         # existence between the existence check and the copy, it will be
         # overridden.
         if exists(local_fp):
-            logger.info('Another process downloaded src image %s', local_fp)
+            logger.info("Another process downloaded src image %s", local_fp)
             remove(tmp_file.name)
         else:
             safe_rename(tmp_file.name, local_fp)
@@ -353,14 +359,14 @@ class SimpleHTTPResolver(_AbstractResolver):
         # cache_dir is image specific, so this is easy
         if self.use_auth_rules:
             bits = split(source_url)
-            fn = bits[1].rsplit('.', 1)[0] + "." + self.auth_rules_ext
-            rules_url = bits[0] + '/' + fn
+            fn = bits[1].rsplit(".", 1)[0] + "." + self.auth_rules_ext
+            rules_url = bits[0] + "/" + fn
             try:
                 resp = requests.get(rules_url)
                 if resp.status_code == 200:
                     local_rules_fp = join(cache_dir, "loris_cache." + self.auth_rules_ext)
                     if not exists(local_rules_fp):
-                        with open(local_rules_fp, 'w') as fh:
+                        with open(local_rules_fp, "w") as fh:
                             fh.write(resp.text)
             except requests.exceptions.RequestException:
                 pass
@@ -430,72 +436,67 @@ class TemplateHTTPResolver(SimpleHTTPResolver):
         prior to 3.8.)  [Currently must be the same for all templates.]
 
     """
+
     def __init__(self, config):
         # required for simplehttpresolver
         # all templates are assumed to be uri resolvable
-        config['uri_resolvable'] = True
+        config["uri_resolvable"] = True
         super(TemplateHTTPResolver, self).__init__(config)
-        templates = self.config.get('templates', '')
+        templates = self.config.get("templates", "")
         # technically it's not an error to have no templates configured,
         # but nothing will resolve; is that useful? or should this
         # cause an exception?
         if not templates:
-            logger.warn('No templates specified in configuration')
+            logger.warn("No templates specified in configuration")
         self.templates = {}
-        for name in templates.split(','):
+        for name in templates.split(","):
             name = name.strip()
             cfg = self.config.get(name, None)
             if cfg is None:
-                logger.warn('No configuration specified for resolver template %s', name)
+                logger.warn("No configuration specified for resolver template %s", name)
             else:
                 self.templates[name] = cfg
-        logger.debug('TemplateHTTPResolver templates: %s', self.templates)
+        logger.debug("TemplateHTTPResolver templates: %s", self.templates)
 
     def _web_request_url(self, ident):
         # only split identifiers that look like template ids;
         # ignore other requests (e.g. favicon)
-        if ':' not in ident:
-            raise ResolverException(
-                "Bad URL request made for identifier: %r." % ident
-            )
+        if ":" not in ident:
+            raise ResolverException("Bad URL request made for identifier: %r." % ident)
 
-        prefix, ident_parts = ident.split(':', 1)
+        prefix, ident_parts = ident.split(":", 1)
 
         try:
-            url_template = self.templates[prefix]['url']
+            url_template = self.templates[prefix]["url"]
         except KeyError:
-            logger.warn('No template found for identifier: %r.', ident)
-            raise ResolverException(
-                "Bad URL request made for identifier: %r." % ident
-            )
+            logger.warn("No template found for identifier: %r.", ident)
+            raise ResolverException("Bad URL request made for identifier: %r." % ident)
 
         try:
-            url = url_template % tuple(ident_parts.split(self.config['delimiter']))
+            url = url_template % tuple(ident_parts.split(self.config["delimiter"]))
         except KeyError:
             url = url_template % ident_parts
         except TypeError as e:
             # Raised if there are more parts in the ident than spaces in
             # the template, e.g. '%s' % (1, 2).
-            logger.warn('TypeError raised when processing identifier: %r (%r).', (ident, e))
-            raise ResolverException(
-                "Bad URL request made for identifier: %r." % ident
-            )
+            logger.warn("TypeError raised when processing identifier: %r (%r).", (ident, e))
+            raise ResolverException("Bad URL request made for identifier: %r." % ident)
 
         # Get the generic options
         options = self.request_options()
         # Then add any template-specific ones
         conf = self.templates[prefix]
-        if 'cert' in conf and 'key' in conf:
-            options['cert'] = (conf['cert'], conf['key'])
-        if 'user' in conf and 'pw' in conf:
-            options['auth'] = (conf['user'], conf['pw'])
-        if 'ssl_check' in conf:
-            options['verify'] = conf['ssl_check']
+        if "cert" in conf and "key" in conf:
+            options["cert"] = (conf["cert"], conf["key"])
+        if "user" in conf and "pw" in conf:
+            options["auth"] = (conf["user"], conf["pw"])
+        if "ssl_check" in conf:
+            options["verify"] = conf["ssl_check"]
         return (url, options)
 
 
 class SourceImageCachingResolver(_AbstractResolver):
-    '''
+    """
     Example resolver that one might use if image files were coming from
     mounted network storage. The first call to `resolve()` copies the source
     image into a local cache; subsequent calls use local copy from the cache.
@@ -504,11 +505,12 @@ class SourceImageCachingResolver(_AbstractResolver):
      * `cache_root`, which is the absolute path to the directory where images
         should be cached.
      * `source_root`, the root directory for source images.
-    '''
+    """
+
     def __init__(self, config):
         super(SourceImageCachingResolver, self).__init__(config)
-        self.cache_root = self.config['cache_root']
-        self.source_root = self.config['source_root']
+        self.cache_root = self.config["cache_root"]
+        self.source_root = self.config["source_root"]
 
     def is_resolvable(self, ident):
         source_fp = self.source_file_path(ident)
@@ -537,13 +539,8 @@ class SourceImageCachingResolver(_AbstractResolver):
 
     def raise_404_for_ident(self, ident):
         source_fp = self.source_file_path(ident)
-        logger.warn(
-            "Source image not found at %s for identifier: %s.",
-            source_fp, ident
-        )
-        raise ResolverException(
-            "Source image not found for identifier: %s." % ident
-        )
+        logger.warn("Source image not found at %s for identifier: %s.", source_fp, ident)
+        raise ResolverException("Source image not found for identifier: %s." % ident)
 
     def resolve(self, app, ident, base_uri):
         if not self.is_resolvable(ident):
