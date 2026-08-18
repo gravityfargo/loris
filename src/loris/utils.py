@@ -16,7 +16,7 @@ def symlink(src: str, dst: str) -> None:
 
     """
     if src == dst:
-        logger.warn("Circular symlink requested from %s to %s; not creating symlink", src, dst)
+        logger.warning("Circular symlink requested from %s to %s; not creating symlink", src, dst)
         return
 
     Path(dst).parent.mkdir(parents=True, exist_ok=True)

@@ -27,8 +27,6 @@ from loris.parameters import FULL_MODE
 from loris.utils import decode_bytes
 
 if TYPE_CHECKING:
-    from PIL.Image import Image  # noqa: TC004
-
     from loris.img import ImageRequest
     from loris.img_info import ImageInfo
     from loris.parameters import RegionParameter
@@ -143,7 +141,7 @@ class _AbstractTransformer:
                 embedded_profile = BytesIO(im.info["icc_profile"])
                 im = self._map_im_profile_to_srgb(im, embedded_profile)
         except PyCMSError as err:
-            logger.warn("Error converting %r (%r) to sRGB: %r", image_request.ident, image_info.src_img_fp, err)
+            logger.warning("Error converting %r (%r) to sRGB: %r", image_request.ident, image_info.src_img_fp, err)
 
         if rotation_param.rotation != "0" and rotate:
             r = 0 - float(rotation_param.rotation)
@@ -270,7 +268,7 @@ class _AbstractJP2Transformer(_AbstractTransformer):
                 emb_profile = BytesIO(image_info.color_profile_bytes)
                 im = self._map_im_profile_to_srgb(im, emb_profile)
         except PyCMSError as err:
-            logger.warn("Error converting %r to sRGB: %r", im, err)
+            logger.warning("Error converting %r to sRGB: %r", im, err)
 
         # now do any required transformations on the image
         self._derive_with_pil(

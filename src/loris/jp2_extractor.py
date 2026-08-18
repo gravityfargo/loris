@@ -243,7 +243,7 @@ class JP2Extractor:
                 return (["gray"], None)
             if enum_cs == 18:
                 return ([], None)
-            logger.warn("EnumCS is not a recognised value: %d", enum_cs)
+            logger.warning("EnumCS is not a recognised value: %d", enum_cs)
             return ([], None)
 
         # Restricted ICC profile.  We have a PROFILE field and then the end
