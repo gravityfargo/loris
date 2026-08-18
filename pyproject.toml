@@ -6,17 +6,17 @@ readme = "README.md"
 license = "BSD-2-Clause"
 authors = [{ name = "Jon Stroop", email = "jpstroop@gmail.com" }]
 maintainers = [{ name = "Nathan Price", email = "nathan@modernleft.org" }]
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 dependencies = [
-    "attrs==20.2.0",
-    "configobj==5.0.0",
-    "cryptography==2.3",
-    "idna==2.6",
-    "netaddr==0.7.19",
-    "pillow==6.2.0",
-    "pyjwt==1.5.3",
-    "requests==2.20.0",
-    "werkzeug==0.15.3",
+    "attrs==26.1.0",
+    "configobj==5.0.9",
+    "cryptography==50.0.0",
+    "idna==3.19",
+    "netaddr==1.3.0",
+    "pillow==12.3.0",
+    "pyjwt==2.13.0",
+    "requests==2.34.2",
+    "werkzeug==3.1.8",
 ]
 
 [project.urls]
@@ -43,8 +43,8 @@ addopts = [
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.91.0",
-    "pytest>=8.3.5",
-    "pytest-cov>=5.0.0",
-    "responses>=0.10.15",
+    "hypothesis==6.165.10",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "responses==0.26.2",
 ]
