@@ -29,12 +29,24 @@ loris = "loris:main"
 requires = ["uv_build>=0.12.3,<0.13.0"]
 build-backend = "uv_build"
 
+[tool.pytest.ini_options]
+addopts = [
+    "--maxfail=3",
+    "-q",
+    "--strict-markers",
+    "--cov",
+    "--cov-report=term-missing",
+    "-p",
+    "no:logging",
+]
+
+
 [dependency-groups]
 dev = [
     "coverage==4.4.1",
     "flake8==3.8.4",
     "hypothesis==5.37.1",
-    "pytest>=4.3",
+    "pytest>=8.3.5",
     "pytest-cov==2.5.1",
     "responses==0.3.0",
 ]

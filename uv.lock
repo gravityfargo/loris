@@ -493,7 +493,7 @@ dev = [
     { name = "coverage", specifier = "==4.4.1" },
     { name = "flake8", specifier = "==3.8.4" },
     { name = "hypothesis", specifier = "==5.37.1" },
-    { name = "pytest", specifier = ">=4.3" },
+    { name = "pytest", specifier = ">=8.3.5" },
     { name = "pytest-cov", specifier = "==2.5.1" },
     { name = "responses", specifier = "==0.3.0" },
 ]

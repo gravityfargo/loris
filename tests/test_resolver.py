@@ -159,8 +159,7 @@ class Test_SourceImageCachingResolver(loris_t.LorisTest):
         assert not resolver.is_resolvable(ident='doesnotexist.jp2')
 
 
-@pytest.fixture
-def mock_responses():
+def add_mock_responses():
     with open('tests/img/01/04/0001.tif', 'rb') as f:
         responses.add(
             responses.GET, 'http://sample.sample/0001',
@@ -222,10 +221,15 @@ def mock_responses():
     )
 
 
+@pytest.fixture
+def mock_responses():
+    add_mock_responses()
+
+
 class Test_SimpleHTTPResolver(loris_t.LorisTest):
 
     def _mock_urls(self):
-        mock_responses()
+        add_mock_responses()
 
     @responses.activate
     def test_simple_http_resolver(self):

@@ -476,7 +476,7 @@ class ImageRequests(loris_t.LorisTest):
         self.app.cors_regex = re.compile('calhos')
         to_get = '/%s/full/110,/0/default.jpg' % (self.test_jp2_color_id,)
         resp = self.client.get(to_get)
-        self.assertEquals(resp.headers['Access-Control-Allow-Origin'], 'http://localhost/')
+        self.assertEqual(resp.headers['Access-Control-Allow-Origin'], 'http://localhost/')
 
     def test_cors_regex_no_match(self):
         self.app.cors_regex = re.compile('fooxyz')
