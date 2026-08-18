@@ -7,7 +7,6 @@ import pytest
 from loris.loris_exception import ConfigError
 from loris.webapp import configure_logging
 
-
 valid_console_config = {
     "log_to": "console",
     "log_level": "INFO",
@@ -51,7 +50,7 @@ class TestLoggingConfig:
         assert "When log_to=file, the following parameters are required" in str(err.value)
 
     @pytest.mark.parametrize(
-        "log_config, expected_level",
+        ("log_config", "expected_level"),
         [
             ("CRITICAL", logging.CRITICAL),
             ("ERROR", logging.ERROR),

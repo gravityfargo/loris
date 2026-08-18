@@ -3,19 +3,19 @@ import collections
 import datetime
 import unittest
 
-from cryptography.fernet import Fernet
 import jwt
 import pytest
+from cryptography.fernet import Fernet
 
 from loris.authorizer import (
-    _AbstractAuthorizer,
-    NullAuthorizer,
     NooneAuthorizer,
-    SingleDegradingAuthorizer,
+    NullAuthorizer,
     RulesAuthorizer,
+    SingleDegradingAuthorizer,
+    _AbstractAuthorizer,
 )
-from loris.loris_exception import AuthorizerException, ConfigError
 from loris.img_info import ImageInfo
+from loris.loris_exception import AuthorizerException, ConfigError
 
 
 class MockRequest:
@@ -30,7 +30,7 @@ class Test_AbstractAuthorizer(unittest.TestCase):
         aa = _AbstractAuthorizer({})
         d = {"a": "", "b": 0, "c": False}
         aa._strip_empty_fields(d)
-        self.assertEqual(d, {})
+        assert d == {}
 
     def test_is_protected_is_notimplementederror(self):
         aa = _AbstractAuthorizer({})
@@ -57,15 +57,15 @@ class Test_NullAuthorizer(unittest.TestCase):
         self.request = MockRequest()
 
     def test_is_protected(self):
-        self.assertEqual(self.authorizer.is_protected(self.info), False)
+        assert not self.authorizer.is_protected(self.info)
 
     def test_is_authorized(self):
         authd = self.authorizer.is_authorized(self.info, self.request)
-        self.assertEqual(authd, {"status": "ok"})
+        assert authd == {"status": "ok"}
 
     def test_get_services_info(self):
         svcs = self.authorizer.get_services_info(self.info)
-        self.assertEqual(svcs, {})
+        assert svcs == {}
 
 
 class Test_NooneAuthorizer(unittest.TestCase):
@@ -77,15 +77,15 @@ class Test_NooneAuthorizer(unittest.TestCase):
         self.request = MockRequest()
 
     def test_is_protected(self):
-        self.assertEqual(self.authorizer.is_protected(self.info), True)
+        assert self.authorizer.is_protected(self.info)
 
     def test_is_authorized(self):
         authd = self.authorizer.is_authorized(self.info, self.request)
-        self.assertEqual(authd, {"status": "deny"})
+        assert authd == {"status": "deny"}
 
     def test_get_services_info(self):
         svcs = self.authorizer.get_services_info(self.info)
-        self.assertEqual(svcs["service"]["profile"], "http://iiif.io/api/auth/1/login")
+        assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
 
 
 class Test_SingleDegradingAuthorizer(unittest.TestCase):
@@ -95,22 +95,22 @@ class Test_SingleDegradingAuthorizer(unittest.TestCase):
         self.authorizer = SingleDegradingAuthorizer({})
         self.badInfo = ImageInfo(app=None, src_img_fp=fp, src_format=fmt)
         self.okayIdent = "67352ccc-d1b0-11e1-89ae-279075081939.jp2"
-        self.okayInfo = ImageInfo(app=None, src_img_fp="img/%s" % self.okayIdent, src_format="jp2")
+        self.okayInfo = ImageInfo(app=None, src_img_fp=f"img/{self.okayIdent}", src_format="jp2")
         self.request = MockRequest()
 
     def test_is_protected(self):
-        self.assertEqual(self.authorizer.is_protected(self.badInfo), True)
-        self.assertEqual(self.authorizer.is_protected(self.okayInfo), False)
+        assert self.authorizer.is_protected(self.badInfo)
+        assert not self.authorizer.is_protected(self.okayInfo)
 
     def test_is_authorized(self):
         authd = self.authorizer.is_authorized(self.badInfo, self.request)
-        self.assertEqual(authd["status"], "redirect")
+        assert authd["status"] == "redirect"
 
     def test_get_services_info(self):
         svcs = self.authorizer.get_services_info(self.badInfo)
-        self.assertEqual(svcs["service"]["profile"], "http://iiif.io/api/auth/1/login")
+        assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
         svcs = self.authorizer.get_services_info(self.okayInfo)
-        self.assertEqual(svcs["service"]["profile"], "http://iiif.io/api/auth/1/login")
+        assert svcs["service"]["profile"] == "http://iiif.io/api/auth/1/login"
 
 
 class Test_RulesAuthorizer(unittest.TestCase):
@@ -127,7 +127,7 @@ class Test_RulesAuthorizer(unittest.TestCase):
         )
         self.badInfo = ImageInfo(app=None, src_img_fp=fp, src_format=fmt)
         self.okayIdent = "67352ccc-d1b0-11e1-89ae-279075081939.jp2"
-        self.okayInfo = ImageInfo(app=None, src_img_fp="img/%s" % self.okayIdent, src_format="jp2")
+        self.okayInfo = ImageInfo(app=None, src_img_fp=f"img/{self.okayIdent}", src_format="jp2")
 
         self.origin = "localhost"
         # role to get access is "test"
@@ -139,14 +139,14 @@ class Test_RulesAuthorizer(unittest.TestCase):
         self.token_fernet = Fernet(key)
         tv = self.token_fernet.encrypt(b"localhost|test")
         jwt_tv = jwt.encode({"sub": "test"}, secret, algorithm="HS256")
-        jwt_tv_roles = jwt.encode({"roles": ["test"]}, secret, algorithm="HS256")
+        jwt.encode({"roles": ["test"]}, secret, algorithm="HS256")
 
         secret = b"-".join([self.authorizer.cookie_secret, self.origin.encode("utf8")])
         key = base64.urlsafe_b64encode(self.authorizer.kdf().derive(secret))
         self.cookie_fernet = Fernet(key)
         cv = self.cookie_fernet.encrypt(b"localhost|test")
         jwt_cv = jwt.encode({"sub": "test"}, secret, algorithm="HS256")
-        jwt_cv_roles = jwt.encode({"roles": ["test"]}, secret, algorithm="HS256")
+        jwt.encode({"roles": ["test"]}, secret, algorithm="HS256")
 
         self.tokenRequest = MockRequest(headers={"Authorization": b"Bearer " + tv, "origin": self.origin})
         self.cookieRequest = MockRequest(headers={"origin": self.origin}, cookies={"iiif_access_cookie": cv})
@@ -177,7 +177,7 @@ class Test_RulesAuthorizer(unittest.TestCase):
         }
 
         for test, expect in tests.items():
-            self.assertEqual(self.authorizer.basic_origin(test), expect)
+            assert self.authorizer.basic_origin(test) == expect
 
     def test_is_authorized(self):
 
@@ -186,31 +186,31 @@ class Test_RulesAuthorizer(unittest.TestCase):
 
         # No auth rules should pass for all
         authd = self.authorizer.is_authorized(self.okayInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.okayInfo, self.tokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.okayInfo, self.cookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
         # Set allowed role of "test"
         # Should fail for empty, pass for cookie/token
         self.badInfo.auth_rules = {"allowed": ["test"]}
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.tokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.badInfo, self.cookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
         # Set allowed role of "!test"
         # Should fail for all, as test != !test
         self.badInfo.auth_rules = {"allowed": ["!test"]}
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.tokenRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.cookieRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
 
         # Set a degraded tier
         # Should redirect for empty, pass for cookie/token
@@ -219,11 +219,11 @@ class Test_RulesAuthorizer(unittest.TestCase):
             "tiers": [{"identifier": "http://localhost:5004/" + self.okayIdent}],
         }
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "redirect")
+        assert authd["status"] == "redirect"
         authd = self.authorizer.is_authorized(self.badInfo, self.tokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.badInfo, self.cookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
     def test_is_authorized_jwt(self):
 
@@ -232,31 +232,31 @@ class Test_RulesAuthorizer(unittest.TestCase):
 
         # No auth rules should still pass for all
         authd = self.authorizer.is_authorized(self.okayInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.okayInfo, self.jwtTokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.okayInfo, self.jwtCookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
         # Set allowed role of "test"
         # Should fail for empty, pass for cookie/token
         self.badInfo.auth_rules = {"allowed": ["test"]}
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtTokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtCookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
         # Set allowed role of "!test"
         # Should fail for all, as test != !test
         self.badInfo.auth_rules = {"allowed": ["!test"]}
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtTokenRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtCookieRequest)
-        self.assertEqual(authd["status"], "deny")
+        assert authd["status"] == "deny"
 
         # Set a degraded tier
         # Should redirect for empty, pass for cookie/token
@@ -265,11 +265,11 @@ class Test_RulesAuthorizer(unittest.TestCase):
             "tiers": [{"identifier": "http://localhost:5004/" + self.okayIdent}],
         }
         authd = self.authorizer.is_authorized(self.badInfo, self.emptyRequest)
-        self.assertEqual(authd["status"], "redirect")
+        assert authd["status"] == "redirect"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtTokenRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
         authd = self.authorizer.is_authorized(self.badInfo, self.jwtCookieRequest)
-        self.assertEqual(authd["status"], "ok")
+        assert authd["status"] == "ok"
 
 
 InfoStub = collections.namedtuple("InfoStub", ["auth_rules"])
@@ -287,7 +287,7 @@ class TestRulesAuthorizerPytest:
         return RulesAuthorizer(config=config)
 
     @pytest.mark.parametrize(
-        "config, expected_error",
+        ("config", "expected_error"),
         [
             (
                 {
@@ -355,7 +355,7 @@ class TestRulesAuthorizerPytest:
             RulesAuthorizer(config)
 
     @pytest.mark.parametrize(
-        "auth_rules, expected_is_protected",
+        ("auth_rules", "expected_is_protected"),
         [
             ({}, False),
             ({"allowed": []}, False),

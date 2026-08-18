@@ -1,28 +1,23 @@
 import copy
 import json
 import os
-from os.path import dirname
-from os.path import isfile
-from os.path import join
-from os.path import realpath
-from os.path import exists
 import tempfile
 import unittest
+from os.path import dirname, exists, isfile, join, realpath
 from urllib.parse import quote_plus, unquote
 
 import pytest
 import responses
 
-from loris.loris_exception import ResolverException, ConfigError
+from loris.loris_exception import ConfigError, ResolverException
 from loris.resolver import (
-    _AbstractResolver,
-    SimpleHTTPResolver,
-    TemplateHTTPResolver,
-    SourceImageCachingResolver,
     SimpleFSResolver,
+    SimpleHTTPResolver,
+    SourceImageCachingResolver,
+    TemplateHTTPResolver,
+    _AbstractResolver,
 )
 from tests import loris_t
-
 
 check_options_test_cases = [
     ({"cert": "/home/cert.pem"}, {"verify": True}),
@@ -40,13 +35,13 @@ check_options_test_cases = [
 
 class Test_AbstractResolver(unittest.TestCase):
     def test_format_from_ident(self):
-        self.assertEqual(_AbstractResolver(None).format_from_ident("001.JPG"), "jpg")
-        self.assertEqual(_AbstractResolver(None).format_from_ident("001.jpeg"), "jpg")
-        self.assertEqual(_AbstractResolver(None).format_from_ident("001.tiff"), "tif")
-        self.assertEqual(_AbstractResolver(None).format_from_ident("datastreams/master.tiff"), "tif")
-        with self.assertRaises(ResolverException):
+        assert _AbstractResolver(None).format_from_ident("001.JPG") == "jpg"
+        assert _AbstractResolver(None).format_from_ident("001.jpeg") == "jpg"
+        assert _AbstractResolver(None).format_from_ident("001.tiff") == "tif"
+        assert _AbstractResolver(None).format_from_ident("datastreams/master.tiff") == "tif"
+        with pytest.raises(ResolverException):
             _AbstractResolver(None).format_from_ident("datastream/content")
-        with self.assertRaises(ResolverException):
+        with pytest.raises(ResolverException):
             _AbstractResolver(None).format_from_ident("datastream/content.master")
 
     def test_is_resolvable_is_notimplementederror(self):
@@ -64,19 +59,19 @@ class Test_SimpleFSResolver(loris_t.LorisTest):
     def test_configured_resolver(self):
         expected_path = self.test_jp2_color_fp
         ii = self.app.resolver.resolve(self.app, self.test_jp2_color_id, "")
-        self.assertEqual(expected_path, ii.src_img_fp)
-        self.assertEqual(ii.src_format, "jp2")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert expected_path == ii.src_img_fp
+        assert ii.src_format == "jp2"
+        assert isfile(ii.src_img_fp)
 
     def test_multiple_cache_roots(self):
         config = {"src_img_roots": [self.test_img_dir2, self.test_img_dir]}
         self.app.resolver = SimpleFSResolver(config)
 
         ii = self.app.resolver.resolve(self.app, self.test_png_id, "")
-        self.assertEqual(self.test_png_fp2, ii.src_img_fp)
+        assert self.test_png_fp2 == ii.src_img_fp
 
         ii2 = self.app.resolver.resolve(self.app, self.test_altpng_id, "")
-        self.assertEqual(self.test_altpng_fp, ii2.src_img_fp)
+        assert self.test_altpng_fp == ii2.src_img_fp
 
     def test_present_ident_is_resolvable(self):
         ident = self.test_png_id
@@ -115,9 +110,9 @@ class Test_SourceImageCachingResolver(loris_t.LorisTest):
         ii = self.app.resolver.resolve(self.app, ident, "")
         expected_path = join(self.app.img_cache.cache_root, unquote(ident))
 
-        self.assertEqual(expected_path, ii.src_img_fp)
-        self.assertEqual(ii.src_format, "jp2")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert expected_path == ii.src_img_fp
+        assert ii.src_format == "jp2"
+        assert isfile(ii.src_img_fp)
 
         # Now we resolve it a second time, to test the case where the
         # cache is already warm.
@@ -186,7 +181,7 @@ def mock_responses():
 
 
 class Test_SimpleHTTPResolver(loris_t.LorisTest):
-    def _mock_urls(self):
+    def _mock_urls(self) -> None:
         add_mock_responses()
 
     @responses.activate
@@ -216,25 +211,25 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
         }
 
         self.app.resolver = SimpleHTTPResolver(config)
-        self.assertEqual(self.app.resolver.source_prefix, "http://www.mysite/")
-        self.assertEqual(self.app.resolver.source_suffix, "/accessMaster")
-        self.assertEqual(self.app.resolver.default_format, "jp2")
-        self.assertEqual(self.app.resolver.head_resolvable, True)
-        self.assertEqual(self.app.resolver.uri_resolvable, True)
-        self.assertEqual(self.app.resolver.user, "TestUser")
-        self.assertEqual(self.app.resolver.pw, "TestPW")
+        assert self.app.resolver.source_prefix == "http://www.mysite/"
+        assert self.app.resolver.source_suffix == "/accessMaster"
+        assert self.app.resolver.default_format == "jp2"
+        assert self.app.resolver.head_resolvable
+        assert self.app.resolver.uri_resolvable
+        assert self.app.resolver.user == "TestUser"
+        assert self.app.resolver.pw == "TestPW"
 
         # Then we test with a barebones default config...
         config = {"cache_root": self.SRC_IMAGE_CACHE, "uri_resolvable": True}
 
         self.app.resolver = SimpleHTTPResolver(config)
-        self.assertEqual(self.app.resolver.source_prefix, "")
-        self.assertEqual(self.app.resolver.source_suffix, "")
-        self.assertEqual(self.app.resolver.default_format, None)
-        self.assertEqual(self.app.resolver.head_resolvable, False)
-        self.assertEqual(self.app.resolver.uri_resolvable, True)
-        self.assertEqual(self.app.resolver.user, None)
-        self.assertEqual(self.app.resolver.pw, None)
+        assert self.app.resolver.source_prefix == ""
+        assert self.app.resolver.source_suffix == ""
+        assert self.app.resolver.default_format is None
+        assert not self.app.resolver.head_resolvable
+        assert self.app.resolver.uri_resolvable
+        assert self.app.resolver.user is None
+        assert self.app.resolver.pw is None
 
         # Finally with the test config for now....
         config = {
@@ -246,11 +241,11 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
         }
 
         self.app.resolver = SimpleHTTPResolver(config)
-        self.assertEqual(self.app.resolver.source_prefix, "http://sample.sample/")
-        self.assertEqual(self.app.resolver.source_suffix, "")
-        self.assertEqual(self.app.resolver.default_format, None)
-        self.assertEqual(self.app.resolver.head_resolvable, True)
-        self.assertEqual(self.app.resolver.uri_resolvable, True)
+        assert self.app.resolver.source_prefix == "http://sample.sample/"
+        assert self.app.resolver.source_suffix == ""
+        assert self.app.resolver.default_format is None
+        assert self.app.resolver.head_resolvable
+        assert self.app.resolver.uri_resolvable
 
         # Test with identifier only
         ident = "0001"
@@ -269,9 +264,9 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
         expected_path = join(expected_path, "loris_cache.tif")
 
         ii = self.app.resolver.resolve(self.app, ident, "")
-        self.assertEqual(expected_path, ii.src_img_fp)
-        self.assertEqual(ii.src_format, "tif")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert expected_path == ii.src_img_fp
+        assert ii.src_format == "tif"
+        assert isfile(ii.src_img_fp)
 
         # Store the number of HTTP requests made after the first resolution
         # so that we can check whether one get (erroneously) made rather than
@@ -303,11 +298,11 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
         expected_path = join(expected_path, unquote(ident))
         expected_path = join(expected_path, "loris_cache.tif")
 
-        self.assertFalse(exists(expected_path))
+        assert not exists(expected_path)
         ii = self.app.resolver.resolve(self.app, ident, "")
-        self.assertEqual(expected_path, ii.src_img_fp)
-        self.assertEqual(ii.src_format, "tif")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert expected_path == ii.src_img_fp
+        assert ii.src_format == "tif"
+        assert isfile(ii.src_img_fp)
 
         # Test with an identifier including url-encodable characters
         ident = "01/02/0003"
@@ -327,9 +322,9 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
 
         encoded_ident = quote_plus(ident)
         ii = self.app.resolver.resolve(self.app, encoded_ident, "")
-        self.assertEqual(expected_path, ii.src_img_fp)
-        self.assertEqual(ii.src_format, "tif")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert expected_path == ii.src_img_fp
+        assert ii.src_format == "tif"
+        assert isfile(ii.src_img_fp)
 
         # Store the number of HTTP requests made after the first resolution
         # so that we can check whether one get (erroneously) made rather than
@@ -375,9 +370,9 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
 
         ident = "0002"
         ii = self.app.resolver.resolve(self.app, ident, "")
-        self.assertIsNotNone(ii.src_img_fp)
-        self.assertEqual(ii.src_format, "tif")
-        self.assertTrue(isfile(ii.src_img_fp))
+        assert ii.src_img_fp is not None
+        assert ii.src_format == "tif"
+        assert isfile(ii.src_img_fp)
 
     @responses.activate
     def test_is_resolvable_uses_cached_result(self):
@@ -415,8 +410,8 @@ class Test_SimpleHTTPResolver(loris_t.LorisTest):
         assert self.app.resolver.is_resolvable(ident="0001")
 
 
-class TestSimpleHTTPResolver(object):
-    @pytest.mark.parametrize("config, expected_options", check_options_test_cases)
+class TestSimpleHTTPResolver:
+    @pytest.mark.parametrize(("config", "expected_options"), check_options_test_cases)
     def test_request_options_self(self, config, expected_options):
         # Uninteresting for this test, but required so we have a
         # valid config set
@@ -429,7 +424,7 @@ class TestSimpleHTTPResolver(object):
     @responses.activate
     @pytest.mark.parametrize("head_resolvable", [True, False])
     @pytest.mark.parametrize(
-        "ident, expected_resolvable",
+        ("ident", "expected_resolvable"),
         [
             ("0001", True),
             ("0004", False),
@@ -459,11 +454,11 @@ class TestSimpleHTTPResolver(object):
 
     @responses.activate
     @pytest.mark.parametrize(
-        "ident_regex, ident, expected_resolvable",
+        ("ident_regex", "ident", "expected_resolvable"),
         [
             ("A+", "bbb.jpg", False),
-            ("\d+", "0001", True),
-            ("\d+Z", "0001", False),
+            (r"\d+", "0001", True),
+            (r"\d+Z", "0001", False),
         ],
     )
     def test_ident_regex_blocks_based_on_ident(self, mock_responses, ident_regex, ident, expected_resolvable):
@@ -476,7 +471,7 @@ class TestSimpleHTTPResolver(object):
         assert resolver.is_resolvable(ident=ident) == expected_resolvable
 
 
-class Test_TemplateHTTPResolver(object):
+class Test_TemplateHTTPResolver:
     config = {
         "cache_root": "/var/cache/loris",
         "templates": "a, b, c, d, sample",
@@ -510,7 +505,7 @@ class Test_TemplateHTTPResolver(object):
         assert resolver.uri_resolvable
 
     @pytest.mark.parametrize(
-        "ident, expected_uri",
+        ("ident", "expected_uri"),
         [
             ("a:foo.jpg", "http://mysite.com/images/foo.jpg"),
             ("b:id1", "http://mysite.com/images/id1/access/"),
@@ -544,7 +539,7 @@ class Test_TemplateHTTPResolver(object):
     }
 
     @pytest.mark.parametrize(
-        "ident, expected_uri",
+        ("ident", "expected_uri"),
         [
             ("delim1:foo|bar", "http://mysite.com/images/foo/access/bar"),
             ("delim2:red|green|blue", "http://anothersite.com/img/red/files/green/dir/blue"),
@@ -568,7 +563,7 @@ class Test_TemplateHTTPResolver(object):
             resolver._web_request_url(bad_ident)
         assert "Bad URL request" in str(exc.value)
 
-    @pytest.mark.parametrize("config, expected_options", check_options_test_cases)
+    @pytest.mark.parametrize(("config", "expected_options"), check_options_test_cases)
     def test_adding_options_to_parsed_uri(self, config, expected_options):
         new_config = copy.deepcopy(self.config)
         new_config["a"].update(config)
@@ -578,7 +573,7 @@ class Test_TemplateHTTPResolver(object):
 
     @responses.activate
     @pytest.mark.parametrize(
-        "ident, expected_resolvable",
+        ("ident", "expected_resolvable"),
         [
             ("sample:0001", True),
             ("sample:0004", False),

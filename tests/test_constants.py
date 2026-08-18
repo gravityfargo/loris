@@ -19,5 +19,5 @@ class TestImageRequest:
     def test_valid_special_characters(self, path):
         self._assert_valid(path)
 
-    def _assert_valid(self, path):
+    def _assert_valid(self, path) -> None:
         assert constants.IMAGE_RE.match(path) is not None

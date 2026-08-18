@@ -3,15 +3,16 @@
 =========================================================
 """
 
+import base64
+import contextlib
 from logging import getLogger
 from urllib.parse import urlparse
 
-import requests
 import jwt
+import requests
 
 # See: https://cryptography.io/en/latest/fernet/#using-passwords-with-fernet
 from cryptography.fernet import Fernet
-import base64
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -21,7 +22,7 @@ from .loris_exception import AuthorizerException, ConfigError
 logger = getLogger(__name__)
 
 
-class _AbstractAuthorizer(object):
+class _AbstractAuthorizer:
     def __init__(self, config):
         self.config = config
         self.cookie_name = config.get("cookie_name", "iiif_access_cookie")
@@ -45,7 +46,7 @@ class _AbstractAuthorizer(object):
         self.external_profile = "http://iiif.io/api/auth/1/external"
         self.token_profile = "http://iiif.io/api/auth/1/token"
 
-    def _strip_empty_fields(self, svc):
+    def _strip_empty_fields(self, svc) -> None:
         # dicts are modified in place
         for k, v in list(svc.items()):
             if not v:
@@ -61,7 +62,7 @@ class _AbstractAuthorizer(object):
             bool
         """
         cn = self.__class__.__name__
-        raise NotImplementedError("is_protected() not implemented for %s" % (cn,))
+        raise NotImplementedError(f"is_protected() not implemented for {cn}")
 
     def get_services_info(self, info):
         """
@@ -75,7 +76,7 @@ class _AbstractAuthorizer(object):
             ResolverException when something goes wrong...
         """
         cn = self.__class__.__name__
-        raise NotImplementedError("get_services_info() not implemented for %s" % (cn,))
+        raise NotImplementedError(f"get_services_info() not implemented for {cn}")
 
     def is_authorized(self, info, request):
         """
@@ -90,7 +91,7 @@ class _AbstractAuthorizer(object):
 
         """
         cn = self.__class__.__name__
-        raise NotImplementedError("is_authorized() not implemented for %s" % (cn,))
+        raise NotImplementedError(f"is_authorized() not implemented for {cn}")
 
 
 class NullAuthorizer(_AbstractAuthorizer):
@@ -142,7 +143,7 @@ class SingleDegradingAuthorizer(_AbstractAuthorizer):
     """
 
     def __init__(self, config):
-        super(SingleDegradingAuthorizer, self).__init__(config)
+        super().__init__(config)
         self.redirect_fp = config.get("redirect_target", "67352ccc-d1b0-11e1-89ae-279075081939.jp2")
 
     def is_protected(self, info):
@@ -150,7 +151,7 @@ class SingleDegradingAuthorizer(_AbstractAuthorizer):
 
     def is_authorized(self, info, request):
         # Won't be called for the redirect img, as it's not protected
-        return {"status": "redirect", "location": "%s/info.json" % self.redirect_fp}
+        return {"status": "redirect", "location": f"{self.redirect_fp}/info.json"}
 
     def get_services_info(self, info):
         tmpl = self.service_template.copy()
@@ -169,7 +170,7 @@ class SingleDegradingAuthorizer(_AbstractAuthorizer):
 
 class RulesAuthorizer(_AbstractAuthorizer):
     def __init__(self, config):
-        super(RulesAuthorizer, self).__init__(config)
+        super().__init__(config)
         self._validate_config(config)
 
         self.cookie_service = config.get("cookie_service", "")
@@ -182,15 +183,17 @@ class RulesAuthorizer(_AbstractAuthorizer):
         self.roles_key = config.get("roles_key", "roles")
         self.id_key = config.get("id_key", "sub")
 
-    def _validate_config(self, config):
+    def _validate_config(self, config) -> None:
         mandatory_keys = ["cookie_secret", "token_secret"]
         missing_keys = [key for key in mandatory_keys if key not in config]
 
         if missing_keys:
-            raise ConfigError("Missing mandatory parameters for %s: %s" % (type(self).__name__, ",".join(missing_keys)))
+            raise ConfigError(
+                "Missing mandatory parameters for {}: {}".format(type(self).__name__, ",".join(missing_keys))
+            )
 
         if not config.get("use_jwt", True) and ("salt" not in config):
-            raise ConfigError('If use_jwt=%r, you must supply the "salt" config parameter' % config["use_jwt"])
+            raise ConfigError('If use_jwt={!r}, you must supply the "salt" config parameter'.format(config["use_jwt"]))
 
         for param in ("cookie_secret", "token_secret", "salt"):
             try:
@@ -199,7 +202,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
                 continue
 
             if not isinstance(value, bytes):
-                raise ConfigError('"%s" config parameter must be bytes; got %r (%s)' % (param, value, type(value)))
+                raise ConfigError(f'"{param}" config parameter must be bytes; got {value!r} ({type(value)})')
 
     def kdf(self):
         return PBKDF2HMAC(
@@ -238,9 +241,8 @@ class RulesAuthorizer(_AbstractAuthorizer):
             if not roles:
                 return self._get_roles_for_identity(value.get(self.id_key, ""))
             return roles
-        else:
-            # assume that our value is an identity not a role
-            return self._get_roles_for_identity(value)
+        # assume that our value is an identity not a role
+        return self._get_roles_for_identity(value)
 
     def _roles_from_request(self, request):
 
@@ -283,7 +285,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
                     options={"verify_signature": False},
                 )
                 logger.debug(value)
-                raise AuthorizerException("Credentials have expired: %r" % err)
+                raise AuthorizerException(f"Credentials have expired: {err!r}")
         else:
             key = base64.urlsafe_b64encode(self.kdf().derive(secret))
             fern = Fernet(key)
@@ -291,15 +293,11 @@ class RulesAuthorizer(_AbstractAuthorizer):
             if not value.startswith(origin):
                 # Cookie/Token theft
                 return []
-            else:
-                value = value[len(origin) + 1 :]
+            value = value[len(origin) + 1 :]
 
-        try:
+        with contextlib.suppress(AttributeError):
             value = value.decode("utf8")
-        except AttributeError:
-            pass
-        roles = self._roles_from_value(value)
-        return roles
+        return self._roles_from_value(value)
 
     def find_best_tier(self, tiers, userroles):
         for t in tiers:
@@ -334,16 +332,14 @@ class RulesAuthorizer(_AbstractAuthorizer):
             return {"status": "deny"}
 
         okay = set(roles).intersection(userroles)
-        logger.debug("roles: %r  // user: %r // intersection: %r" % (roles, userroles, okay))
+        logger.debug(f"roles: {roles!r}  // user: {userroles!r} // intersection: {okay!r}")
 
         if okay:
             return {"status": "ok"}
-        else:
-            loc = self.find_best_tier(info.auth_rules.get("tiers", []), userroles)
-            if loc:
-                return {"status": "redirect", "location": "%s/info.json" % loc}
-            else:
-                return {"status": "deny"}
+        loc = self.find_best_tier(info.auth_rules.get("tiers", []), userroles)
+        if loc:
+            return {"status": "redirect", "location": f"{loc}/info.json"}
+        return {"status": "deny"}
 
     def get_services_info(self, info):
         extra_info = info.auth_rules.get("extraInfo", {})
@@ -388,7 +384,7 @@ class ExternalAuthorizer(_AbstractAuthorizer):
     # Should pass in options/info from resolver!
 
     def __init__(self, config):
-        super(ExternalAuthorizer, self).__init__(config)
+        super().__init__(config)
         self.authorized_url = config.get("authorized_url", "")
         self.protected_url = config.get("protected_url", "")
         self.services_url = config.get("services_url", "")

@@ -8,7 +8,7 @@ import re
 from urllib.parse import quote_plus
 
 
-class IdentRegexChecker(object):
+class IdentRegexChecker:
     """
     Allows a user to specify a regex that matches all identifiers.
 
@@ -26,11 +26,10 @@ class IdentRegexChecker(object):
     def is_allowed(self, ident):
         if self.ident_regex is None:
             return True
-        else:
-            return bool(self.ident_regex.match(ident))
+        return bool(self.ident_regex.match(ident))
 
 
-class CacheNamer(object):
+class CacheNamer:
     """
     Provides the name of objects stored in the cache based on their identifier.
     """
@@ -74,5 +73,4 @@ class CacheNamer(object):
 
         if cache_subroot:
             return os.path.join(cache_subroot, CacheNamer.ident_cache_name(ident))
-        else:
-            return CacheNamer.ident_cache_name(ident)
+        return CacheNamer.ident_cache_name(ident)

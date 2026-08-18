@@ -1,10 +1,10 @@
+import json
+import os
 from collections import OrderedDict
 from datetime import datetime
 from logging import getLogger
 from math import ceil
 from threading import Lock
-import json
-import os
 from urllib.parse import unquote
 
 import attr
@@ -12,7 +12,7 @@ from PIL import Image
 
 from loris.constants import COMPLIANCE, CONTEXT, OPTIONAL_FEATURES, PROTOCOL
 from loris.identifiers import CacheNamer
-from loris.jp2_extractor import JP2Extractor, JP2ExtractionError
+from loris.jp2_extractor import JP2ExtractionError, JP2Extractor
 from loris.loris_exception import ImageInfoException
 
 logger = getLogger(__name__)
@@ -34,7 +34,7 @@ PIL_MODES_TO_QUALITIES = {
 
 
 @attr.s(slots=True)
-class Profile(object):
+class Profile:
     """
     Represents a profile, as descriped in § 5.3 of the IIIF Image API spec.
     """
@@ -50,8 +50,7 @@ class EnhancedJSONEncoder(json.JSONEncoder):
             # non-empty.
             if obj.description:
                 return [obj.compliance_uri, obj.description]
-            else:
-                return [obj.compliance_uri]
+            return [obj.compliance_uri]
         return obj
 
 
@@ -122,7 +121,7 @@ class ImageInfo(JP2Extractor):
             try:
                 formats = app.transformers[src_format].target_formats
             except KeyError:
-                raise ImageInfoException("Didn't get a source format, or at least one we recognize (%r)." % src_format)
+                raise ImageInfoException(f"Didn't get a source format, or at least one we recognize ({src_format!r}).")
             # Finish setting up the info from the image file
             self.from_image_file(formats, app.max_size_above_full)
 
@@ -136,7 +135,7 @@ class ImageInfo(JP2Extractor):
         Raises:
             Exception
         """
-        with open(path, "r") as f:
+        with open(path) as f:
             return cls.from_json(f.read())
 
     @staticmethod
@@ -195,11 +194,11 @@ class ImageInfo(JP2Extractor):
         elif self.src_format in ("jpg", "tif", "png"):
             self._extract_with_pillow(self.src_img_fp)
         else:
-            raise ImageInfoException("Didn't get a source format, or at least one we recognize (%r)." % self.src_format)
+            raise ImageInfoException(f"Didn't get a source format, or at least one we recognize ({self.src_format!r}).")
         # in case of ii = ImageInfo().from_image_file()
         return self
 
-    def _extract_with_pillow(self, fp):
+    def _extract_with_pillow(self, fp) -> None:
         logger.debug("Extracting info from file with Pillow.")
         im = Image.open(fp)
         self.width, self.height = im.size
@@ -208,9 +207,9 @@ class ImageInfo(JP2Extractor):
         self.profile.description["qualities"] = PIL_MODES_TO_QUALITIES[im.mode]
         self.sizes = []
 
-    def _from_jp2(self, fp):
+    def _from_jp2(self, fp) -> None:
         """Get info about a JP2."""
-        logger.debug("Extracting info from JP2 file: %s" % fp)
+        logger.debug(f"Extracting info from JP2 file: {fp}")
         self.profile.description["qualities"] = ["default", "bitonal"]
 
         with open(fp, "rb") as jp2:
@@ -338,7 +337,7 @@ class InfoCache:
         if info_and_lastmod:
             info = info_and_lastmod[0]
             if info.src_img_fp and not os.path.exists(info.src_img_fp):
-                logger.warning("%s cached info references src image which doesn't exist: %s" % (ident, info.src_img_fp))
+                logger.warning(f"{ident} cached info references src image which doesn't exist: {info.src_img_fp}")
                 return None
 
         return info_and_lastmod
@@ -353,8 +352,7 @@ class InfoCache:
         info_lastmod = self.get(ident)
         if info_lastmod is None:
             raise KeyError
-        else:
-            return info_lastmod
+        return info_lastmod
 
     def __setitem__(self, ident, info, _to_fs=True):
         info_fp = self._get_info_fp(ident)

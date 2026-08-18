@@ -1,3 +1,4 @@
+import contextlib
 import logging
 
 import pytest
@@ -17,10 +18,8 @@ def reset_logger():
     for f in list(logger.filters):
         logger.removeFilter(f)
 
-    try:
+    with contextlib.suppress(AttributeError):
         delattr(logger, "handler_set")
-    except AttributeError:
-        pass
 
     assert len(logger.handlers) == 0
     assert len(logger.filters) == 0

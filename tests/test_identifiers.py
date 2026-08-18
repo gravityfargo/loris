@@ -1,6 +1,6 @@
+import pytest
 from hypothesis import given
 from hypothesis.strategies import text
-import pytest
 
 from loris.identifiers import CacheNamer, IdentRegexChecker
 
@@ -12,7 +12,7 @@ class TestIdentRegexChecker:
         assert checker.is_allowed(ident=ident) is True
 
     @pytest.mark.parametrize(
-        "ident_regex, ident, expected_is_allowed",
+        ("ident_regex", "ident", "expected_is_allowed"),
         [
             (r"^A+$", "AAAA", True),
             (r"^A+$", "AAAB", False),
@@ -29,7 +29,7 @@ class TestCacheNamer:
     cache_namer = CacheNamer()
 
     @pytest.mark.parametrize(
-        "ident, expected_directory",
+        ("ident", "expected_directory"),
         [
             ("0001.jpg", "71/d50/39c/f12/091/40b/910/5a4/696/b0b/155"),
             ("example.png", "89/51d/ba4/39b/1aa/07c/688/6dc/bc3/87a/b32"),

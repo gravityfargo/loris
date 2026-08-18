@@ -1,10 +1,10 @@
 from io import BytesIO
 
+import pytest
 from hypothesis import given
 from hypothesis.strategies import binary
-import pytest
 
-from loris.jp2_extractor import Dimensions, JP2Extractor, JP2ExtractionError
+from loris.jp2_extractor import Dimensions, JP2ExtractionError, JP2Extractor
 
 
 @pytest.fixture(scope="module")
@@ -40,7 +40,7 @@ class TestJP2Extractor:
         extractor._check_file_type_box(BytesIO(b"\x00\x00\x00\x0cftypjp2\040"))
 
     @pytest.mark.parametrize(
-        "file_type_box, exception_message",
+        ("file_type_box", "exception_message"),
         [
             # The first four bytes are the length field
             (b"", "Error reading the length field in the File Type box"),
@@ -97,7 +97,7 @@ class TestJP2Extractor:
             assert "File Type box" in str(err)
 
     @pytest.mark.parametrize(
-        "header_box_bytes, expected_dimensions",
+        ("header_box_bytes", "expected_dimensions"),
         [
             (b"\x00\x00\x00\x01\x00\x00\x00\x01", Dimensions(height=1, width=1)),
             (b"\x00\x00\x00\x11\x00\x00\x00\x00", Dimensions(height=17, width=0)),
@@ -111,7 +111,7 @@ class TestJP2Extractor:
         assert dimensions == expected_dimensions
 
     @pytest.mark.parametrize(
-        "image_header_box, exception_message",
+        ("image_header_box", "exception_message"),
         [
             # The first four bytes are the length field
             (b"", "Error reading the length field in the Image Header box"),
@@ -146,7 +146,7 @@ class TestJP2Extractor:
             assert all(isinstance(i, int) for i in tuple)
 
     @pytest.mark.parametrize(
-        "colour_specification_box, exception_message",
+        ("colour_specification_box", "exception_message"),
         [
             # The first four bytes are the length field
             (b"", "Error reading the length field in the Colour Specification box"),
@@ -163,7 +163,7 @@ class TestJP2Extractor:
         assert exception_message in str(err.value)
 
     @pytest.mark.parametrize(
-        "colour_specification_box, expected_result",
+        ("colour_specification_box", "expected_result"),
         [
             # METH = 1 and EnumCS = 16
             (b"\x00\x00\x00\x16colr\x01\x00\x00\x00\x00\x00\x10", (["gray", "color"], None)),
@@ -240,7 +240,7 @@ class TestJP2Extractor:
         assert "Bad marker code in the SIZ marker segment" in str(err.value)
 
     @pytest.mark.parametrize(
-        "xtsiz_ytsiz, expected_dimensions",
+        ("xtsiz_ytsiz", "expected_dimensions"),
         [
             (b"\x00\x00\x00\x01\x00\x00\x00\x01", Dimensions(width=1, height=1)),
             (b"\x00\x00\x00\x11\x00\x00\x00\x00", Dimensions(width=17, height=0)),

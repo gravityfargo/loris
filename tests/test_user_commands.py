@@ -1,7 +1,9 @@
 import os
 import tempfile
 import unittest
+
 from configobj import ConfigObj
+
 from loris import user_commands
 
 
@@ -19,4 +21,4 @@ class TestCreateFilesAndDirectories(unittest.TestCase):
             config["loris.Loris"]["www_dp"] = www_dir
             user_commands.create_default_files_and_directories(config)
             for d in [image_cache, info_cache, log_dir, www_dir]:
-                self.assertTrue(os.path.exists(d))
+                assert os.path.exists(d)

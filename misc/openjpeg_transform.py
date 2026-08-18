@@ -18,7 +18,7 @@ def mk_tile_with_PIL():
 
 setup = "from __main__ import mk_tile_with_PIL"
 t = timeit.timeit("mk_tile_with_PIL()", setup=setup, number=3)
-print("Average with PIL: %0.6f" % (t,))
+print(f"Average with PIL: {t:0.6f}")
 
 
 def mk_tile_subproc():
@@ -26,14 +26,14 @@ def mk_tile_subproc():
     opj_lib = "/usr/local/lib/libopenjp2.so"
     pipe_o = "/tmp/mypipe.bmp"
     out_jpg = "/tmp/test.jpg"
-    mkfifo_cmd = "/usr/bin/mkfifo %s" % (pipe_o,)
-    rmfifo_cmd = "/bin/rm %s" % (pipe_o,)
+    mkfifo_cmd = f"/usr/bin/mkfifo {pipe_o}"
+    rmfifo_cmd = f"/bin/rm {pipe_o}"
     i = "../tests/img/01/02/0001.jp2"
     r = 2  # reduce
     # d = '256,256,512,512'
     d = "0,0,256,256"
 
-    opj_cmd = "%s -i %s -o %s -d %s -r %s" % (opj_bin, i, pipe_o, d, r)
+    opj_cmd = f"{opj_bin} -i {i} -o {pipe_o} -d {d} -r {r}"
 
     # make a named pipe
     mkfifo_resp = subprocess.check_call(mkfifo_cmd, shell=True)

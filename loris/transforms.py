@@ -1,10 +1,10 @@
-from io import BytesIO
-from logging import getLogger
-from math import ceil, log
 import os
 import platform
 import subprocess
 import tempfile
+from io import BytesIO
+from logging import getLogger
+from math import ceil, log
 
 from PIL import Image
 from PIL.ImageOps import mirror
@@ -13,7 +13,7 @@ from PIL.ImageOps import mirror
 # which is a user-configurable setting.  If they don't have this enabled,
 # the failure of this import isn't catastrophic.
 try:
-    from PIL.ImageCms import profileToProfile, PyCMSError
+    from PIL.ImageCms import PyCMSError, profileToProfile
 
     has_imagecms = True
 except ImportError:
@@ -23,11 +23,10 @@ from loris.loris_exception import ConfigError, TransformException
 from loris.parameters import FULL_MODE
 from loris.utils import decode_bytes
 
-
 logger = getLogger(__name__)
 
 
-def _validate_color_profile_conversion_config(config):
+def _validate_color_profile_conversion_config(config) -> None:
     """
     Validate the config for setting up color profile conversion.
     """
@@ -47,7 +46,7 @@ def _validate_color_profile_conversion_config(config):
         )
 
 
-class _AbstractTransformer(object):
+class _AbstractTransformer:
     def __init__(self, config):
         _validate_color_profile_conversion_config(config)
         self.config = config
@@ -62,7 +61,7 @@ class _AbstractTransformer(object):
             image_info (ImageInfo)
         """
         cn = self.__class__.__name__
-        raise NotImplementedError("transform() not implemented for %s" % (cn,))
+        raise NotImplementedError(f"transform() not implemented for {cn}")
 
     @property
     def map_profile_to_srgb(self):
@@ -75,7 +74,7 @@ class _AbstractTransformer(object):
     def _map_im_profile_to_srgb(self, im, input_profile):
         return profileToProfile(im, input_profile, self.srgb_profile_fp)
 
-    def _derive_with_pil(self, im, target_fp, image_request, image_info, rotate=True, crop=True):
+    def _derive_with_pil(self, im, target_fp, image_request, image_info, rotate=True, crop=True) -> None:
         """
         Once you have a PIL.Image, this can be used to do the IIIF operations.
 
@@ -134,10 +133,7 @@ class _AbstractTransformer(object):
             # We need to convert pngs here and not below if we want a
             # transparent background (A == Alpha layer)
             if float(rotation_param.rotation) % 90 != 0.0 and image_request.format == "png":
-                if image_request.quality in ("gray", "bitonal"):
-                    im = im.convert("LA")
-                else:
-                    im = im.convert("RGBA")
+                im = im.convert("LA") if image_request.quality in ("gray", "bitonal") else im.convert("RGBA")
 
             im = im.rotate(r, expand=True)
 
@@ -178,7 +174,7 @@ class _AbstractTransformer(object):
 
 
 class _PillowTransformer(_AbstractTransformer):
-    def transform(self, target_fp, image_request, image_info):
+    def transform(self, target_fp, image_request, image_info) -> None:
         im = Image.open(image_info.src_img_fp)
         self._derive_with_pil(im=im, target_fp=target_fp, image_request=image_request, image_info=image_info)
 
@@ -213,10 +209,7 @@ class _AbstractJP2Transformer(_AbstractTransformer):
     def _get_closest_scale(self, req_w, req_h, full_w, full_h, scales):
         if req_w > full_w or req_h > full_h:
             return 1
-        else:
-            return max(
-                [s for s in scales if self._scale_dim(full_w, s) >= req_w and self._scale_dim(full_h, s) >= req_h]
-            )
+        return max([s for s in scales if self._scale_dim(full_w, s) >= req_w and self._scale_dim(full_h, s) >= req_h])
 
     def _scales_to_reduce_arg(self, image_request, image_info):
         # Scales from JP2 levels, so even though these are from the tiles
@@ -234,12 +227,10 @@ class _AbstractJP2Transformer(_AbstractTransformer):
             arg = str(reduce_arg)
         return arg
 
-    def _process(self, transform_cmd, target_fp, image_request, image_info, tmp_img_fp):
+    def _process(self, transform_cmd, target_fp, image_request, image_info, tmp_img_fp) -> None:
         # generate tmp img with opj_decompress or kdu_expand
         try:
-            subprocess.run(
-                transform_cmd.split(), check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env
-            )
+            subprocess.run(transform_cmd.split(), check=True, capture_output=True, env=self.env)
         except subprocess.CalledProcessError as e:
             msg = str(e)
             if e.stderr:
@@ -288,13 +279,13 @@ class OPJ_JP2Transformer(_AbstractJP2Transformer):
     def transform(self, target_fp, image_request, image_info):
         # opj_decompress command
         region_arg = self._region_to_opj_arg(image_request.region_param(image_info))
-        reg = "-d %s" % (region_arg,) if region_arg else ""
+        reg = f"-d {region_arg}" if region_arg else ""
         reduce_arg = self._scales_to_reduce_arg(image_request, image_info)
-        red = "-r %s" % (reduce_arg,) if reduce_arg else ""
-        i = "-i %s" % (image_info.src_img_fp,)
+        red = f"-r {reduce_arg}" if reduce_arg else ""
+        i = f"-i {image_info.src_img_fp}"
         with tempfile.TemporaryDirectory(dir=self.tmp_dp) as tmp:
             tmp_img_fp = os.path.join(tmp, "image.bmp")
-            o = "-o %s" % (tmp_img_fp,)
+            o = f"-o {tmp_img_fp}"
             opj_cmd = " ".join((self.opj_decompress, i, reg, red, o))
             try:
                 self._process(opj_cmd, target_fp, image_request, image_info, tmp_img_fp)
@@ -310,17 +301,17 @@ class KakaduJP2Transformer(_AbstractJP2Transformer):
         super().__init__(config)
 
     @staticmethod
-    def local_kdu_expand_path():
+    def local_kdu_expand_path() -> str:
         """Only used in dev and tests."""
-        return "bin/%s/%s/kdu_expand" % (platform.system(), platform.machine())
+        return f"bin/{platform.system()}/{platform.machine()}/kdu_expand"
 
     @staticmethod
-    def local_libkdu_dir():
+    def local_libkdu_dir() -> str:
         """Only used in dev and tests."""
-        return "lib/%s/%s" % (platform.system(), platform.machine())
+        return f"lib/{platform.system()}/{platform.machine()}"
 
     def _region_to_kdu_arg(self, region_param):
-        """
+        r"""
         Args:
             region_param (params.RegionParam)
 
@@ -333,22 +324,22 @@ class KakaduJP2Transformer(_AbstractJP2Transformer):
             height = region_param.decimal_h
             width = region_param.decimal_w
 
-            arg = "{%s,%s},{%s,%s}" % (top, left, height, width)
+            arg = f"{{{top},{left}}},{{{height},{width}}}"
         logger.debug("kdu region parameter: %s", arg)
         return arg
 
     def transform(self, target_fp, image_request, image_info):
         # kdu command
         reduce_arg = self._scales_to_reduce_arg(image_request, image_info)
-        red = "-reduce %s" % (reduce_arg,) if reduce_arg else ""
+        red = f"-reduce {reduce_arg}" if reduce_arg else ""
         region_arg = self._region_to_kdu_arg(image_request.region_param(image_info))
-        reg = "-region %s" % (region_arg,) if region_arg else ""
+        reg = f"-region {region_arg}" if region_arg else ""
         q = "-quiet"
-        t = "-num_threads %s" % self.num_threads
-        i = "-i %s" % image_info.src_img_fp
+        t = f"-num_threads {self.num_threads}"
+        i = f"-i {image_info.src_img_fp}"
         with tempfile.TemporaryDirectory(dir=self.tmp_dp) as tmp:
             tmp_img_fp = os.path.join(tmp, "image.bmp")
-            o = "-o %s" % tmp_img_fp
+            o = f"-o {tmp_img_fp}"
             kdu_cmd = " ".join((self.kdu_expand, q, i, t, reg, red, o))
             try:
                 self._process(kdu_cmd, target_fp, image_request, image_info, tmp_img_fp)

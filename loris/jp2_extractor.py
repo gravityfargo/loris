@@ -9,10 +9,10 @@ Where appropriate, references are to ISO/IEC 15444-1:2000(E).
 """
 
 import collections
-from collections import deque
 import logging
 import os
 import struct
+from collections import deque
 
 import attr
 
@@ -22,15 +22,13 @@ logger = logging.getLogger(__name__)
 
 
 @attr.s(slots=True)
-class Dimensions(object):
+class Dimensions:
     height = attr.ib()
     width = attr.ib()
 
 
 class JP2ExtractionError(LorisException):
     """Raised for errors when extracting data from a JP2 image."""
-
-    pass
 
 
 def _parse_length(jp2, box_name):
@@ -48,10 +46,10 @@ def _parse_length(jp2, box_name):
     try:
         return struct.unpack(">I", length_field)[0]
     except struct.error as err:
-        raise JP2ExtractionError("Error reading the length field in the %s box: %r" % (box_name, err))
+        raise JP2ExtractionError(f"Error reading the length field in the {box_name} box: {err!r}")
 
 
-def _read_jp2_until_match(jp2, match):
+def _read_jp2_until_match(jp2, match) -> None:
     """
     Continue to read bytes from ``jp2`` until ``match`` is encountered,
     at which point rewind so the stream starts just before ``match``.
@@ -65,7 +63,7 @@ def _read_jp2_until_match(jp2, match):
     jp2.seek(-len(match), os.SEEK_CUR)
 
 
-class JP2Extractor(object):
+class JP2Extractor:
     """
     Contains logic for parsing a JPEG2000 images.
 
@@ -75,7 +73,7 @@ class JP2Extractor(object):
 
     __slots__ = ()
 
-    def _check_signature_box(self, jp2):
+    def _check_signature_box(self, jp2) -> None:
         """
         The first 12 bytes of a JP2 file are the "JPEG 2000 Signature box".
         Quoting ISO/IEC 15444-1:2000(E) § I.5.1:
@@ -87,9 +85,9 @@ class JP2Extractor(object):
         """
         signature = jp2.read(12)
         if signature != b"\x00\x00\x00\x0c\x6a\x50\x20\x20\x0d\x0a\x87\x0a":
-            raise JP2ExtractionError("Bad signature box: %r" % signature)
+            raise JP2ExtractionError(f"Bad signature box: {signature!r}")
 
-    def _check_file_type_box(self, jp2):
+    def _check_file_type_box(self, jp2) -> None:
         """
         After the Signature box is the "File Type box" (see § I.5.2).
         This is a variable length box, laid out as follows:
@@ -108,11 +106,11 @@ class JP2Extractor(object):
 
         file_type = jp2.read(4)
         if file_type != b"ftyp":
-            raise JP2ExtractionError("Bad type in the File Type box: %r" % file_type)
+            raise JP2ExtractionError(f"Bad type in the File Type box: {file_type!r}")
 
         file_brand = jp2.read(4)
         if file_brand != b"jp2\040":
-            raise JP2ExtractionError("Bad brand in the File Type box: %r" % file_brand)
+            raise JP2ExtractionError(f"Bad brand in the File Type box: {file_brand!r}")
 
         # After the brand comes the minor version.  We don't care about the
         # value of this field (it should always be zero, and the spec says to
@@ -143,11 +141,11 @@ class JP2Extractor(object):
         """
         header_box_length = _parse_length(jp2, "Image Header")
         if header_box_length != 22:
-            raise JP2ExtractionError("Incorrect length in the Image Header box: %r" % header_box_length)
+            raise JP2ExtractionError(f"Incorrect length in the Image Header box: {header_box_length!r}")
 
         header_box_type = jp2.read(4)
         if header_box_type != b"ihdr":
-            raise JP2ExtractionError("Bad type in the Image Header box: %r" % header_box_type)
+            raise JP2ExtractionError(f"Bad type in the Image Header box: {header_box_type!r}")
 
         height_bytes = jp2.read(4)
         width_bytes = jp2.read(4)
@@ -157,7 +155,7 @@ class JP2Extractor(object):
             width = struct.unpack(">I", width_bytes)[0]
         except struct.error as err:
             raise JP2ExtractionError(
-                "Error parsing dimensions in the Image Header box: %s (%r, %r)" % (err, height_bytes, width_bytes)
+                f"Error parsing dimensions in the Image Header box: {err} ({height_bytes!r}, {width_bytes!r})"
             )
 
         # We've already consumed 16 bytes of the box reading the length, type,
@@ -194,11 +192,11 @@ class JP2Extractor(object):
 
         See § I.5.3.3 for details.
         """
-        colour_box_length = _parse_length(jp2, "Colour Specification")
+        _parse_length(jp2, "Colour Specification")
 
         colour_box_type = jp2.read(4)
         if colour_box_type != b"colr":
-            raise JP2ExtractionError("Bad type in the Colour Specification box: %r" % colour_box_type)
+            raise JP2ExtractionError(f"Bad type in the Colour Specification box: {colour_box_type!r}")
 
         # First read METH.  Table I-9 tells us this has two legal values:
         #
@@ -219,7 +217,7 @@ class JP2Extractor(object):
         # value should be zero, and "conforming readers shall ignore
         # the value of this field", so we simply log the value and carry on.
         prec = struct.unpack("b", jp2.read(1))[0]
-        approx = struct.unpack("B", jp2.read(1))[0]
+        struct.unpack("B", jp2.read(1))[0]
         logger.debug("colr PREC:   %d", prec)
         logger.debug("colr APPROX: %d", prec)
 
@@ -240,13 +238,12 @@ class JP2Extractor(object):
 
             if enum_cs == 16:
                 return (["gray", "color"], None)
-            elif enum_cs == 17:
+            if enum_cs == 17:
                 return (["gray"], None)
-            elif enum_cs == 18:
+            if enum_cs == 18:
                 return ([], None)
-            else:
-                logger.warn("EnumCS is not a recognised value: %d", enum_cs)
-                return ([], None)
+            logger.warn("EnumCS is not a recognised value: %d", enum_cs)
+            return ([], None)
 
         # Restricted ICC profile.  We have a PROFILE field and then the end
         # of the box.  This field contains a valid ICC profile.
@@ -256,7 +253,7 @@ class JP2Extractor(object):
         # big endian unsigned int representing the size of the profile, so
         # we read the size, then just return the remaining bytes as an
         # opaque blob of binary data.
-        elif meth == 2:
+        if meth == 2:
             profile_size_bytes = jp2.read(4)
             profile_size = struct.unpack(">I", profile_size_bytes)[0]
             logger.debug("ICC profile size: %d", profile_size)
@@ -269,8 +266,8 @@ class JP2Extractor(object):
             return (["gray", "color"], profile_bytes)
 
         # This should be unreachable; we include it for completeness.
-        else:  # unreachable
-            assert False, meth
+        # unreachable
+        assert False, meth
 
     def _parse_siz_marker_segment(self, jp2):
         """
@@ -295,7 +292,7 @@ class JP2Extractor(object):
         """
         marker_code = jp2.read(2)
         if marker_code != b"\xff\x51":
-            raise JP2ExtractionError("Bad marker code in the SIZ marker segment: %r" % marker_code)
+            raise JP2ExtractionError(f"Bad marker code in the SIZ marker segment: {marker_code!r}")
 
         # Now we read through the irrelevant fields:
         #
@@ -392,7 +389,7 @@ class JP2Extractor(object):
         jp2.read(7)  # through Lcod (16), Scod (8), SGcod (32)
         levels = int(struct.unpack(">B", jp2.read(1))[0])
         logger.debug("levels: %s", levels)
-        scaleFactors = [pow(2, l) for l in range(0, levels + 1)]
+        scaleFactors = [pow(2, l) for l in range(levels + 1)]
         self.tiles[0]["scaleFactors"] = scaleFactors
         jp2.read(4)  # through code block stuff
 
@@ -415,10 +412,10 @@ class JP2Extractor(object):
                     x = i & 15
                     y = i >> 4
                     w = 2**x
-                    h = 2**y
+                    2**y
                     b = jp2.read(1)
                     try:
-                        entry = next((i for i in self.tiles if i["width"] == w))
+                        entry = next(i for i in self.tiles if i["width"] == w)
                         entry["scaleFactors"].append(pow(2, level))
                     except StopIteration:
                         self.tiles.append({"width": w, "scaleFactors": [pow(2, level)]})

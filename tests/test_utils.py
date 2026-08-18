@@ -1,6 +1,6 @@
 import os
-
 from unittest import mock
+
 import pytest
 
 from loris import utils
@@ -44,9 +44,8 @@ class TestSafeRename:
         """
         message = "Exception thrown in utils_t.py for TestRename"
         m = mock.Mock(side_effect=OSError(-1, message))
-        with mock.patch("loris.utils.os.rename", m):
-            with pytest.raises(OSError):
-                utils.safe_rename(src, dst)
+        with mock.patch("loris.utils.os.rename", m), pytest.raises(OSError):
+            utils.safe_rename(src, dst)
 
 
 @pytest.fixture
@@ -59,7 +58,7 @@ def symlink_src(tmpdir):
 
 class TestSymlink:
     @staticmethod
-    def _assert_is_symlink(src, dst):
+    def _assert_is_symlink(src, dst) -> None:
         assert os.path.exists(dst)
         assert os.path.islink(dst)
         assert os.path.realpath(dst) == src

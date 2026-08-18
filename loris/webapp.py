@@ -5,25 +5,23 @@ webapp.py
 Implements IIIF 2.0 <http://iiif.io/api/image/2.0/> level 2
 """
 
+import logging
+import os
+import re
+import sys
 from datetime import datetime
 from decimal import getcontext
-import logging
 from logging.handlers import RotatingFileHandler
-import os
 from os import path, unlink
-import re
 from subprocess import CalledProcessError
 from tempfile import NamedTemporaryFile
 from urllib.parse import unquote
 
-import sys
-
 sys.path.append(".")
 
-from configobj import ConfigObj
 from PIL import Image
-from werkzeug.http import parse_date, http_date
-
+from configobj import ConfigObj
+from werkzeug.http import http_date, parse_date
 from werkzeug.wrappers import Request, Response
 
 from loris import constants, img, transforms
@@ -36,7 +34,6 @@ from loris.loris_exception import (
     SyntaxException,
     TransformException,
 )
-
 
 getcontext().prec = 25  # Decimal precision. This should be plenty.
 
@@ -74,7 +71,7 @@ def get_debug_config(debug_jp2_transformer):
         libkdu_dir = KakaduJP2Transformer.local_libkdu_dir()
         config["transforms"]["jp2"]["kdu_libs"] = path.join(project_dp, libkdu_dir)
     else:
-        raise ConfigError("Unrecognized debug JP2 transformer: %r" % debug_jp2_transformer)
+        raise ConfigError(f"Unrecognized debug JP2 transformer: {debug_jp2_transformer!r}")
 
     config["authorizer"] = {
         "impl": "loris.authorizer.RulesAuthorizer",
@@ -88,10 +85,7 @@ def get_debug_config(debug_jp2_transformer):
 
 
 def create_app(debug=False, debug_jp2_transformer="kdu", config_file_path=""):
-    if debug:
-        config = get_debug_config(debug_jp2_transformer)
-    else:
-        config = read_config(config_file_path)
+    config = get_debug_config(debug_jp2_transformer) if debug else read_config(config_file_path)
 
     return Loris(config)
 
@@ -106,7 +100,7 @@ def read_config(config_file_path):
     return config
 
 
-def _validate_logging_config(config):
+def _validate_logging_config(config) -> None:
     """
     Validate the logging config before setting up a logger.
     """
@@ -114,10 +108,10 @@ def _validate_logging_config(config):
     missing_keys = [key for key in mandatory_keys if key not in config]
 
     if missing_keys:
-        raise ConfigError("Missing mandatory logging parameters: %r" % ",".join(missing_keys))
+        raise ConfigError("Missing mandatory logging parameters: {!r}".format(",".join(missing_keys)))
 
     if config["log_to"] not in ("file", "console"):
-        raise ConfigError("logging.log_to=%r, expected one of file/console" % config["log_to"])
+        raise ConfigError("logging.log_to={!r}, expected one of file/console".format(config["log_to"]))
 
     if config["log_to"] == "file":
         mandatory_keys = ["log_dir", "max_size", "max_backups"]
@@ -127,7 +121,9 @@ def _validate_logging_config(config):
                 missing_keys.append(key)
 
         if missing_keys:
-            raise ConfigError("When log_to=file, the following parameters are required: %r" % ",".join(missing_keys))
+            raise ConfigError(
+                "When log_to=file, the following parameters are required: {!r}".format(",".join(missing_keys))
+            )
 
 
 def configure_logging(config):
@@ -144,7 +140,7 @@ def configure_logging(config):
 
     if not getattr(logger, "handler_set", None):
         if config["log_to"] == "file":
-            fp = "%s.log" % (path.join(config["log_dir"], "loris"),)
+            fp = "{}.log".format(path.join(config["log_dir"], "loris"))
             handler = RotatingFileHandler(
                 fp, maxBytes=config["max_size"], backupCount=config["max_backups"], delay=True
             )
@@ -195,8 +191,8 @@ class LorisResponse(Response):
     """
 
     def __init__(self, response=None, status=None, content_type=None):
-        super(LorisResponse, self).__init__(response=response, status=status, content_type=content_type)
-        self.headers["Link"] = '<%s>;rel="profile"' % (constants.COMPLIANCE,)
+        super().__init__(response=response, status=status, content_type=content_type)
+        self.headers["Link"] = f'<{constants.COMPLIANCE}>;rel="profile"'
 
     def set_acao(self, request, regex=None):
         if regex:
@@ -214,21 +210,21 @@ class BadRequestResponse(LorisResponse):
             message = "request does not match the IIIF syntax"
         status = 400
         message = "Bad Request: %s (%d)" % (message, status)
-        super(BadRequestResponse, self).__init__(message, status, "text/plain")
+        super().__init__(message, status, "text/plain")
 
 
 class NotFoundResponse(LorisResponse):
     def __init__(self, message):
         status = 404
         message = "Not Found: %s (%d)" % (message, status)
-        super(NotFoundResponse, self).__init__(message, status, "text/plain")
+        super().__init__(message, status, "text/plain")
 
 
 class ServerSideErrorResponse(LorisResponse):
     def __init__(self, message):
         status = 500
         message = "Server Side Error: %s (%d)" % (message, status)
-        super(ServerSideErrorResponse, self).__init__(message, status, "text/plain")
+        super().__init__(message, status, "text/plain")
 
 
 class LorisRequest:
@@ -243,14 +239,14 @@ class LorisRequest:
     @property
     def base_uri(self):
         if self._proxy_path is not None:
-            uri = "%s%s" % (self._proxy_path, self.ident)
+            uri = f"{self._proxy_path}{self.ident}"
         elif self._request.script_root != "":
-            uri = "%s%s" % (self._request.url_root, self.ident)
+            uri = f"{self._request.url_root}{self.ident}"
         else:
-            uri = "%s%s" % (self._request.host_url, self.ident)
+            uri = f"{self._request.host_url}{self.ident}"
         return uri
 
-    def _dissect_uri(self):
+    def _dissect_uri(self) -> None:
         self.ident = ""
         self.params = ""
         # handle some initial static views first
@@ -258,7 +254,7 @@ class LorisRequest:
             self.request_type = "index"
             return
 
-        elif self._path[1:] == "favicon.ico":
+        if self._path[1:] == "favicon.ico":
             self.request_type = "favicon"
             return
 
@@ -325,12 +321,9 @@ def set_content_disposition_header(image_request, response):
     # e.g.  /cats.jpg/…/default.jpg ~> cats.jpg
     #       /cats.jpg/…/default.png ~> cats.jpg.png
     #
-    if ident.endswith(".%s" % img_format):
-        download_filename = ident
-    else:
-        download_filename = "%s.%s" % (ident, img_format)
+    download_filename = ident if ident.endswith(f".{img_format}") else f"{ident}.{img_format}"
 
-    response.headers["Content-Disposition"] = "filename*=utf-8''%s" % download_filename
+    response.headers["Content-Disposition"] = f"filename*=utf-8''{download_filename}"
 
 
 class Loris:
@@ -357,7 +350,7 @@ class Loris:
         try:
             os.makedirs(self.tmp_dp, exist_ok=True)
         except Exception as exc:
-            raise ConfigError("Error creating tmp_dp %s: %r" % (self.tmp_dp, exc))
+            raise ConfigError(f"Error creating tmp_dp {self.tmp_dp}: {exc!r}")
 
         self.www_dp = _loris_config["www_dp"]
         self.enable_caching = _loris_config["enable_caching"]
@@ -382,7 +375,7 @@ class Loris:
         tforms = self.app_configs["transforms"]
         source_formats = [k for k in tforms if isinstance(tforms[k], dict)]
         self.logger.debug("Source formats: %r", source_formats)
-        global_transform_options = dict((k, v) for k, v in tforms.items() if not isinstance(v, dict))
+        global_transform_options = {k: v for k, v in tforms.items() if not isinstance(v, dict)}
         self.logger.debug("Global transform options: %r", global_transform_options)
 
         pil_max_image_pixels = tforms.get("pil_max_image_pixels", Image.MAX_IMAGE_PIXELS)
@@ -452,16 +445,16 @@ class Loris:
 
         if request_type == "redirect_info":
             if not self.resolver.is_resolvable(ident):
-                msg = "could not resolve identifier: %s " % (ident)
+                msg = f"could not resolve identifier: {ident} "
                 return NotFoundResponse(msg)
 
             r = LorisResponse()
-            r.headers["Location"] = "%s/info.json" % (base_uri,)
+            r.headers["Location"] = f"{base_uri}/info.json"
             r.set_acao(request)
             r.status_code = 303
             return r
 
-        elif request_type == "info":
+        if request_type == "info":
             if request.method == "OPTIONS":
                 # never redirect
                 r = LorisResponse()
@@ -471,17 +464,17 @@ class Loris:
 
             return self.get_info(request, ident, base_uri)
 
-        else:  # request_type == 'image':
-            params = loris_request.params
-            fmt = params["format"]
-            if fmt not in self.app_configs["transforms"]["target_formats"]:
-                return BadRequestResponse('"%s" is not a supported format' % (fmt,))
-            quality = params["quality"]
-            rotation = params["rotation"]
-            size = params["size"]
-            region = params["region"]
+        # request_type == 'image':
+        params = loris_request.params
+        fmt = params["format"]
+        if fmt not in self.app_configs["transforms"]["target_formats"]:
+            return BadRequestResponse(f'"{fmt}" is not a supported format')
+        quality = params["quality"]
+        rotation = params["rotation"]
+        size = params["size"]
+        region = params["region"]
 
-            return self.get_img(request, ident, region, size, rotation, quality, fmt, base_uri)
+        return self.get_img(request, ident, region, size, rotation, quality, fmt, base_uri)
 
     def __call__(self, environ, start_response):
         """
@@ -515,8 +508,8 @@ class Loris:
             return NotFoundResponse(str(re))
         except ImageInfoException as ie:
             return ServerSideErrorResponse(str(ie))
-        except IOError as e:
-            msg = "%s \n(This is likely a permissions problem)" % e
+        except OSError as e:
+            msg = f"{e} \n(This is likely a permissions problem)"
             return ServerSideErrorResponse(msg)
 
         r = LorisResponse()
@@ -545,14 +538,14 @@ class Loris:
             callback = request.args.get("callback", None)
             if callback:
                 r.mimetype = "application/javascript"
-                r.data = "%s(%s);" % (callback, info.to_iiif_json(base_uri))
+                r.data = f"{callback}({info.to_iiif_json(base_uri)});"
             else:
                 if request.headers.get("accept") == "application/ld+json":
                     r.content_type = "application/ld+json"
                 else:
                     r.content_type = "application/json"
                     l = '<http://iiif.io/api/image/2/context.json>;rel="http://www.w3.org/ns/json-ld#context";type="application/ld+json"'
-                    r.headers["Link"] = "%s,%s" % (r.headers["Link"], l)
+                    r.headers["Link"] = "{},{}".format(r.headers["Link"], l)
                 r.data = info.to_iiif_json(base_uri)
         return r
 
@@ -584,15 +577,12 @@ class Loris:
 
         return (info, last_mod)
 
-    def _set_canonical_link(self, request, response, image_request, image_info):
-        if self.proxy_path:
-            root = self.proxy_path
-        else:
-            root = request.url_root
+    def _set_canonical_link(self, request, response, image_request, image_info) -> None:
+        root = self.proxy_path or request.url_root
 
         canonical_path = image_request.canonical_request_path(image_info)
-        canonical_uri = "%s%s" % (root, canonical_path)
-        response.headers["Link"] = '%s,<%s>;rel="canonical"' % (response.headers["Link"], canonical_uri)
+        canonical_uri = f"{root}{canonical_path}"
+        response.headers["Link"] = '{},<{}>;rel="canonical"'.format(response.headers["Link"], canonical_uri)
 
     def get_img(self, request, ident, region, size, rotation, quality, target_fmt, base_uri):
         """Get an Image.
@@ -612,10 +602,7 @@ class Loris:
 
         self.logger.debug("Image Request Path: %s", image_request.request_path)
 
-        if self.enable_caching:
-            in_cache = image_request in self.img_cache
-        else:
-            in_cache = False
+        in_cache = image_request in self.img_cache if self.enable_caching else False
 
         try:
             # We need the info to check authorization,
@@ -650,57 +637,54 @@ class Loris:
                 self.logger.debug("Sent 304 for %s ", fp)
                 r.status_code = 304
                 return r
-            else:
-                r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
-                r.status_code = 200
-                r.last_modified = img_last_mod
-                r.headers["Content-Length"] = path.getsize(fp)
-                r.response = open(fp, "rb")
+            r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
+            r.status_code = 200
+            r.last_modified = img_last_mod
+            r.headers["Content-Length"] = path.getsize(fp)
+            r.response = open(fp, "rb")
 
-                # hand the Image object its info
-                info = self._get_info(ident, request, base_uri)[0]
+            # hand the Image object its info
+            info = self._get_info(ident, request, base_uri)[0]
 
-                self._set_canonical_link(request=request, response=r, image_request=image_request, image_info=info)
+            self._set_canonical_link(request=request, response=r, image_request=image_request, image_info=info)
+            return r
+        try:
+            # Check that we can make the quality requested
+            if image_request.quality not in info.profile.description["qualities"]:
+                return BadRequestResponse(f'"{image_request.quality}" quality is not available for this image')
+
+            # Check if requested size is allowed
+            if image_request.request_resolution_too_large(
+                max_size_above_full=self.max_size_above_full, image_info=info
+            ):
+                return NotFoundResponse("Resolution not available")
+
+            # Redirect if appropriate
+            if self.redirect_canonical_image_request and not image_request.is_canonical(info):
+                self.logger.debug(
+                    "Attempting redirect to %s",
+                    image_request.canonical_request_path,
+                )
+                r.headers["Location"] = image_request.canonical_request_path
+                r.status_code = 301
                 return r
-        else:
-            try:
-                # Check that we can make the quality requested
-                if image_request.quality not in info.profile.description["qualities"]:
-                    return BadRequestResponse('"%s" quality is not available for this image' % (image_request.quality,))
 
-                # Check if requested size is allowed
-                if image_request.request_resolution_too_large(
-                    max_size_above_full=self.max_size_above_full, image_info=info
-                ):
-                    return NotFoundResponse("Resolution not available")
+            # Make an image
+            fp = self._make_image(image_request=image_request, image_info=info)
 
-                # Redirect if appropriate
-                if self.redirect_canonical_image_request:
-                    if not image_request.is_canonical(info):
-                        self.logger.debug(
-                            "Attempting redirect to %s",
-                            image_request.canonical_request_path,
-                        )
-                        r.headers["Location"] = image_request.canonical_request_path
-                        r.status_code = 301
-                        return r
-
-                # Make an image
-                fp = self._make_image(image_request=image_request, image_info=info)
-
-            except TransformException as te:
-                self.logger.error(f"{ident} transform exception: {te}")
-                return ServerSideErrorResponse("error generating derivative image: see log")
-            except (RequestException, SyntaxException) as e:
-                return BadRequestResponse(str(e))
-            except (CalledProcessError, IOError) as e:
-                # CalledProcessError and IOError typically happen when there are
-                # permissions problems with one of the files or directories
-                # used by the transformer.
-                msg = """%s \n\nThis is likely a permissions problem, though it\'s
+        except TransformException as te:
+            self.logger.error(f"{ident} transform exception: {te}")
+            return ServerSideErrorResponse("error generating derivative image: see log")
+        except (RequestException, SyntaxException) as e:
+            return BadRequestResponse(str(e))
+        except (OSError, CalledProcessError) as e:
+            # CalledProcessError and IOError typically happen when there are
+            # permissions problems with one of the files or directories
+            # used by the transformer.
+            msg = f"""{str(e)} \n\nThis is likely a permissions problem, though it\'s
 possible that there was a problem with the source file
-(%s).""" % (str(e), info.src_img_fp)
-                return ServerSideErrorResponse(msg)
+({info.src_img_fp})."""
+            return ServerSideErrorResponse(msg)
         r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
         r.status_code = 200
         r.last_modified = datetime.utcfromtimestamp(path.getctime(fp))
@@ -723,7 +707,7 @@ possible that there was a problem with the source file
             (str) the file path of the new image
 
         """
-        temp_file = NamedTemporaryFile(dir=self.tmp_dp, suffix=".%s" % image_request.format, delete=False)
+        temp_file = NamedTemporaryFile(dir=self.tmp_dp, suffix=f".{image_request.format}", delete=False)
         temp_fp = temp_file.name
 
         try:
@@ -731,24 +715,21 @@ possible that there was a problem with the source file
             transformer.transform(target_fp=temp_fp, image_request=image_request, image_info=image_info)
             derivative_size = os.stat(temp_fp).st_size
             if derivative_size < 1:
-                self.logger.error("empty derivative file created for %s" % image_info.src_img_fp)
+                self.logger.error(f"empty derivative file created for {image_info.src_img_fp}")
                 raise TransformException()
         except Exception:
             unlink(temp_fp)
             raise
 
         if self.enable_caching:
-            canonical_cache_fp = self.img_cache.upsert(
-                image_request=image_request, temp_fp=temp_fp, image_info=image_info
-            )
-            return canonical_cache_fp
-        else:
-            return temp_fp
+            return self.img_cache.upsert(image_request=image_request, temp_fp=temp_fp, image_info=image_info)
+        return temp_fp
 
 
 if __name__ == "__main__":
-    from werkzeug.serving import run_simple
     import sys
+
+    from werkzeug.serving import run_simple
 
     project_dp = path.dirname(path.dirname(path.realpath(__file__)))
 

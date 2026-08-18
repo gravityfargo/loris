@@ -2,13 +2,13 @@ import os
 import shutil
 import unittest
 
-from tests.abstract_resolver import AbstractResolverTest
 from loris import resolver
+from tests.abstract_resolver import AbstractResolverTest
 
 
 class SourceImageCachingResolverTest(AbstractResolverTest, unittest.TestCase):
     def setUp(self):
-        super(SourceImageCachingResolverTest, self).setUp()
+        super().setUp()
         tests_dir = os.path.dirname(os.path.realpath(__file__))
         self.cache_dir = os.path.join(tests_dir, "cache")
         config = {"source_root": os.path.join(tests_dir, "img"), "cache_root": self.cache_dir}
@@ -21,10 +21,10 @@ class SourceImageCachingResolverTest(AbstractResolverTest, unittest.TestCase):
         self.resolver = resolver.SourceImageCachingResolver(config)
 
     def test_resolve(self):
-        super(SourceImageCachingResolverTest, self).test_resolve()
+        super().test_resolve()
 
         # Make sure the file exists in the cache
-        self.assertTrue(os.path.isfile(self.expected_filepath))
+        assert os.path.isfile(self.expected_filepath)
 
     def tearDown(self):
         # Clean Up the cache directory

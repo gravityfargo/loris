@@ -9,7 +9,7 @@ class SimpleFSResolverTest(AbstractResolverTest, unittest.TestCase):
     TEST_DIR = os.path.dirname(os.path.realpath(__file__))
 
     def setUp(self):
-        super(SimpleFSResolverTest, self).setUp()
+        super().setUp()
         self.img_dir = os.path.join(self.TEST_DIR, "img")
 
         single_config = {
@@ -27,7 +27,7 @@ class ExtensionNormalizingFSResolverTest(SimpleFSResolverTest):
     """The ExtensionNormalizingFSResolver is deprecated - see note in loris/resolvers.py."""
 
     def setUp(self):
-        super(ExtensionNormalizingFSResolverTest, self).setUp()
+        super().setUp()
         single_config = {
             "src_img_root": self.img_dir,
         }
@@ -36,7 +36,7 @@ class ExtensionNormalizingFSResolverTest(SimpleFSResolverTest):
 
 class MultiSourceSimpleFSResolverTest(SimpleFSResolverTest):
     def setUp(self):
-        super(MultiSourceSimpleFSResolverTest, self).setUp()
+        super().setUp()
         img_dir = os.path.join(self.TEST_DIR, "img")
         img_dir2 = os.path.join(self.TEST_DIR, "img2")
 

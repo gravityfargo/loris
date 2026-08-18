@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 import os
 import shutil
-from configobj import ConfigObj
 
+from configobj import ConfigObj
 
 CONFIG_FILE_NAME = "loris.conf"
 CONFIG_DIR_TARGET_DEFAULT = "/etc/loris"
@@ -22,18 +22,17 @@ def _get_default_config_content():
         return f.read().decode("utf8")
 
 
-def _get_default_wsgi():
-    content = """#!/usr/bin/env python
+def _get_default_wsgi() -> str:
+    return f"""#!/usr/bin/env python
 from loris.webapp import create_app
 # Uncomment and configure below if you are using virtualenv
 # import site
 # site.addsitedir('/path/to/my/virtualenv/lib/python2.x/site-packages')
-application = create_app(config_file_path='%s')
-""" % (_config_file_path(),)
-    return content
+application = create_app(config_file_path='{_config_file_path()}')
+"""
 
 
-def _write_wsgi(config):
+def _write_wsgi(config) -> None:
     wsgi_content = _get_default_wsgi()
     www_target = config["loris.Loris"]["www_dp"]
     wsgi_file_path = os.path.join(www_target, WSGI_FILE_NAME)
@@ -41,13 +40,13 @@ def _write_wsgi(config):
         f.write(wsgi_content)
 
 
-def _write_config():
+def _write_config() -> None:
     config_file_target = os.path.join(CONFIG_DIR_TARGET_DEFAULT, CONFIG_FILE_NAME)
     with open(config_file_target, "wb") as f:
         f.write(_get_default_config_content().encode("utf8"))
 
 
-def _copy_index_and_favicon(config):
+def _copy_index_and_favicon(config) -> None:
     www_target = config["loris.Loris"]["www_dp"]
     www_src = os.path.join(_data_directory_path(), "www")
     index_src = os.path.join(www_src, "index.txt")
@@ -60,7 +59,7 @@ def _copy_index_and_favicon(config):
     shutil.copyfile(favicon_src, favicon_target)
 
 
-def _make_directories(config):
+def _make_directories(config) -> None:
     image_cache = config["img.ImageCache"]["cache_dp"]
     info_cache = config["img_info.InfoCache"]["cache_dp"]
     log_dir = config["logging"]["log_dir"]

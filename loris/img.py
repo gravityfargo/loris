@@ -1,8 +1,8 @@
-from datetime import datetime
 import errno
+import os
+from datetime import datetime
 from logging import getLogger
 from os import path
-import os
 from urllib.parse import quote_plus, unquote
 
 import attr
@@ -15,7 +15,7 @@ logger = getLogger(__name__)
 
 
 @attr.s(slots=True, frozen=True)
-class ImageRequest(object):
+class ImageRequest:
     """Stores information about a user's request for an image.
 
     Specifically, it holds a slightly more convenient representation of the
@@ -35,7 +35,7 @@ class ImageRequest(object):
     @property
     def cache_path(self):
         path = os.path.join(self.ident, self.region_value, self.size_value, self.rotation_value, self.quality)
-        return "%s.%s" % (path, self.format)
+        return f"{path}.{self.format}"
 
     def canonical_cache_path(self, image_info):
         path = os.path.join(
@@ -45,7 +45,7 @@ class ImageRequest(object):
             self.rotation_param().canonical_uri_value,
             self.quality,
         )
-        return "%s.%s" % (path, self.format)
+        return f"{path}.{self.format}"
 
     def is_canonical(self, image_info):
         return self.cache_path == self.canonical_cache_path(image_info)
@@ -55,7 +55,7 @@ class ImageRequest(object):
         path = os.path.join(
             quote_plus(self.ident), self.region_value, self.size_value, self.rotation_value, self.quality
         )
-        return "%s.%s" % (path, self.format)
+        return f"{path}.{self.format}"
 
     def canonical_request_path(self, image_info):
         path = os.path.join(
@@ -65,7 +65,7 @@ class ImageRequest(object):
             self.rotation_param().canonical_uri_value,
             self.quality,
         )
-        return "%s.%s" % (path, self.format)
+        return f"{path}.{self.format}"
 
     def region_param(self, image_info):
         return RegionParameter(uri_value=self.region_value, image_info=image_info)
@@ -104,10 +104,9 @@ class ImageCache(dict):
         except OSError as err:
             if err.errno == errno.ENOENT:
                 raise KeyError(image_request)
-            else:
-                raise
+            raise
 
-    def _store(self, image_request, image_info, canonical_fp):
+    def _store(self, image_request, image_info, canonical_fp) -> None:
         # Because we're working with files, it's more practical to put derived
         # images where the cache expects them when they are created (i.e. by
         # Loris#_make_image()), so __setitem__, as defined by the dict API
@@ -127,7 +126,7 @@ class ImageCache(dict):
                 requested_fp = self.get_request_cache_path(image_request)
                 symlink(src=canonical_fp, dst=requested_fp)
             except Exception as e:
-                logger.warning("error creating image cache symlink: %s\ncanonical_fp: %s" % (e, canonical_fp))
+                logger.warning(f"error creating image cache symlink: {e}\ncanonical_fp: {canonical_fp}")
 
     def __delitem__(self, image_request):
         # if we ever decide to start cleaning our own cache...

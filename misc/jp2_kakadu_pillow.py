@@ -15,10 +15,10 @@ OUT_JPG = "/tmp/test.jpg"
 REDUCE = 0
 
 ### cmds, etc.
-pipe_fp = "%s/mypipe.bmp" % (TMP,)
+pipe_fp = f"{TMP}/mypipe.bmp"
 kdu_cmd = "%s -i %s -o %s -num_threads 4 -reduce %d" % (KDU_EXPAND, INPUT_JP2, pipe_fp, REDUCE)
-mkfifo_cmd = "/usr/bin/mkfifo %s" % (pipe_fp,)
-rmfifo_cmd = "/bin/rm %s" % (pipe_fp,)
+mkfifo_cmd = f"/usr/bin/mkfifo {pipe_fp}"
+rmfifo_cmd = f"/bin/rm {pipe_fp}"
 
 # make a named pipe
 mkfifo_resp = subprocess.check_call(mkfifo_cmd, shell=True)

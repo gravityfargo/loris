@@ -146,7 +146,7 @@ class AuthNHandler:
         # Reduce to public suffix
         origin = self.basic_origin(origin)
         # Append to our internal secret
-        secret = "%s-%s" % (self.cookie_secret, origin)
+        secret = f"{self.cookie_secret}-{origin}"
 
         if self.use_jwt:
             value["exp"] = datetime.datetime.utcnow() + datetime.timedelta(seconds=self.cookie_expiresIn)
@@ -155,7 +155,7 @@ class AuthNHandler:
         else:
             key = base64.urlsafe_b64encode(self.kdf().derive(secret))
             fern = Fernet(key)
-            value = fern.encrypt("%s|%s" % (origin, value.encode("utf-8")))
+            value = fern.encrypt("{}|{}".format(origin, value.encode("utf-8")))
 
         if self.cookie_domain:
             response.set_cookie(
@@ -187,7 +187,7 @@ class AuthNHandler:
         info = request.get_cookie(self.cookie_name, "")
         data = {}
         try:
-            secret = "%s-%s" % (self.cookie_secret, borigin)
+            secret = f"{self.cookie_secret}-{borigin}"
             if self.use_jwt:
                 info = jwt.decode(info, secret, algorithms=["HS256"])
             else:
@@ -206,7 +206,7 @@ class AuthNHandler:
         elif not data:
             # currently noop
             token = self.cookie_to_token(info)
-            secret = "%s-%s" % (self.token_secret, borigin)
+            secret = f"{self.token_secret}-{borigin}"
 
             if self.use_jwt:
                 token["exp"] = datetime.datetime.utcnow() + datetime.timedelta(seconds=self.token_expiresIn)
@@ -242,9 +242,9 @@ window.parent.postMessage({dataStr}, '{origin}');
 
 
 class BasicAuthHandler(AuthNHandler):
-    def check_basic_auth(user, password):
+    def check_basic_auth(self, password):
         # Re-implement me to do actual user/password checking
-        return user == password
+        return self == password
 
     @auth_basic(check_basic_auth)
     def login(self):
@@ -294,7 +294,7 @@ class IPRangeHandler(AuthNHandler):
             value = {"roles": ["onsite"]}
             self.set_cookie(value, origin, response)
             return self.application.send(
-                "<html><script>window.close();</script><body>%s</body></html>" % reqip, ct="text/html"
+                f"<html><script>window.close();</script><body>{reqip}</body></html>", ct="text/html"
             )
         return self.application.send(
             "<html><body>Message for requiring on-site access here</body></html>", status=403, ct="text/html"
@@ -346,7 +346,7 @@ class OAuthHandler(AuthNHandler):
 
     def login(self):
         # OAuth starts here. This will redirect User to Google to authenticate
-        origin = request.query.get("origin", "*")
+        request.query.get("origin", "*")
         params = {
             "response_type": "code",
             "client_id": self.GOOGLE_API_CLIENT_ID,

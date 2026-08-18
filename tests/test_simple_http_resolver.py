@@ -4,13 +4,13 @@ import unittest
 
 import responses
 
+from loris.loris_exception import ConfigError, ResolverException
 from loris.resolver import SimpleHTTPResolver
-from loris.loris_exception import ResolverException, ConfigError
 
 
 class SimpleHTTPResolverTest(unittest.TestCase):
     def setUp(self):
-        super(SimpleHTTPResolverTest, self).setUp()
+        super().setUp()
         tests_dir = os.path.dirname(os.path.realpath(__file__))
         self.cache_dir = os.path.join(tests_dir, "cache")
         prefix_url = "http://sample.sample/"
@@ -63,10 +63,10 @@ class SimpleHTTPResolverTest(unittest.TestCase):
 
     def test_get_format(self):
         self.resolver.default_format = "tif"
-        self.assertEqual(self.resolver.get_format("0001.jp2", None), "tif")
+        assert self.resolver.get_format("0001.jp2", None) == "tif"
         self.resolver.default_format = None
-        self.assertEqual(self.resolver.get_format("0001.jp2", "tif"), "tif")
-        self.assertEqual(self.resolver.get_format("0001.jp2", None), "jp2")
+        assert self.resolver.get_format("0001.jp2", "tif") == "tif"
+        assert self.resolver.get_format("0001.jp2", None) == "jp2"
 
     @responses.activate
     def test_bad_url(self):
@@ -79,26 +79,26 @@ class SimpleHTTPResolverTest(unittest.TestCase):
     @responses.activate
     def test_cached_file_for_ident(self):
         self.resolver.copy_to_cache(self.identifier)
-        self.assertTrue(os.path.isfile(self.expected_filepath))
-        self.assertEqual(self.resolver.cached_file_for_ident(self.identifier), self.expected_filepath)
+        assert os.path.isfile(self.expected_filepath)
+        assert self.resolver.cached_file_for_ident(self.identifier) == self.expected_filepath
 
     @responses.activate
     def test_resolve_001(self):
         expected_resolved = self.expected_filepath
         ii = self.resolver.resolve(None, self.identifier, "")
-        self.assertEqual(ii.src_img_fp, expected_resolved)
+        assert ii.src_img_fp == expected_resolved
         # Make sure the file exists in the cache
-        self.assertTrue(os.path.isfile(self.expected_filepath))
+        assert os.path.isfile(self.expected_filepath)
 
     @responses.activate
     def test_is_resolvable_001(self):
-        self.assertTrue(self.resolver.is_resolvable(self.identifier))
+        assert self.resolver.is_resolvable(self.identifier)
         # Make sure the file DOES NOT exists in the cache
-        self.assertFalse(os.path.isfile(self.expected_filepath))
+        assert not os.path.isfile(self.expected_filepath)
 
     @responses.activate
     def test_is_not_resolvable(self):
-        self.assertFalse(self.resolver.is_resolvable(self.not_identifier))
+        assert not self.resolver.is_resolvable(self.not_identifier)
 
     def tearDown(self):
         # Clean Up the cache directory
@@ -108,7 +108,7 @@ class SimpleHTTPResolverTest(unittest.TestCase):
 
 class SimpleHTTPResolverConfigTest(unittest.TestCase):
     def setUp(self):
-        super(SimpleHTTPResolverConfigTest, self).setUp()
+        super().setUp()
         tests_dir = os.path.dirname(os.path.realpath(__file__))
         self.cache_dir = os.path.join(tests_dir, "cache")
 
@@ -134,26 +134,26 @@ class SimpleHTTPResolverConfigTest(unittest.TestCase):
         }
 
         resolver = SimpleHTTPResolver(config)
-        self.assertEqual(resolver.cache_root, self.cache_dir)
-        self.assertEqual(resolver.source_prefix, "http://www.mysite/")
-        self.assertEqual(resolver.source_suffix, "/accessMaster")
-        self.assertEqual(resolver.default_format, "jp2")
-        self.assertEqual(resolver.head_resolvable, True)
-        self.assertEqual(resolver.uri_resolvable, True)
-        self.assertEqual(resolver.user, "TestUser")
-        self.assertEqual(resolver.pw, "TestPW")
-        self.assertEqual(resolver.use_auth_rules, True)
+        assert resolver.cache_root == self.cache_dir
+        assert resolver.source_prefix == "http://www.mysite/"
+        assert resolver.source_suffix == "/accessMaster"
+        assert resolver.default_format == "jp2"
+        assert resolver.head_resolvable
+        assert resolver.uri_resolvable
+        assert resolver.user == "TestUser"
+        assert resolver.pw == "TestPW"
+        assert resolver.use_auth_rules
 
     def test_barebones_config(self):
         config = {"cache_root": self.cache_dir, "uri_resolvable": True}
 
         resolver = SimpleHTTPResolver(config)
-        self.assertEqual(resolver.cache_root, self.cache_dir)
-        self.assertEqual(resolver.source_prefix, "")
-        self.assertEqual(resolver.source_suffix, "")
-        self.assertEqual(resolver.default_format, None)
-        self.assertEqual(resolver.head_resolvable, False)
-        self.assertEqual(resolver.uri_resolvable, True)
-        self.assertEqual(resolver.user, None)
-        self.assertEqual(resolver.pw, None)
-        self.assertEqual(resolver.use_auth_rules, False)
+        assert resolver.cache_root == self.cache_dir
+        assert resolver.source_prefix == ""
+        assert resolver.source_suffix == ""
+        assert resolver.default_format is None
+        assert not resolver.head_resolvable
+        assert resolver.uri_resolvable
+        assert resolver.user is None
+        assert resolver.pw is None
+        assert not resolver.use_auth_rules
