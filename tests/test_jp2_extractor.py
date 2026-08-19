@@ -4,7 +4,8 @@ import pytest
 from hypothesis import given
 from hypothesis.strategies import binary
 
-from loris.jp2_extractor import Dimensions, JP2ExtractionError, JP2Extractor
+from loris.exceptions import JP2ExtractionError
+from loris.jp2_extractor import Dimensions, JP2Extractor
 
 
 @pytest.fixture(scope="module")

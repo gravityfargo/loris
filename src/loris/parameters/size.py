@@ -6,7 +6,7 @@ from decimal import Decimal
 from logging import getLogger
 from typing import TYPE_CHECKING
 
-from loris.loris_exception import IIIFSyntaxError, RequestError
+from loris.exceptions import IIIFSyntaxError, RequestError
 from loris.parameters.constants import DECIMAL_ONE, FULL_MODE, PCT_MODE, PIXEL_MODE
 
 if TYPE_CHECKING:

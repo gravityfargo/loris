@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from loris.authorizer.abstract import _AbstractAuthorizer
-from loris.loris_exception import AuthorizerError, ConfigError
+from loris.exceptions import AuthorizerError, ConfigError
 
 if TYPE_CHECKING:
     from werkzeug.wrappers import Request

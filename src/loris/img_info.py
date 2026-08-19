@@ -15,9 +15,9 @@ import attr
 from PIL import Image
 
 from loris.constants import COMPLIANCE, CONTEXT, OPTIONAL_FEATURES, PROTOCOL
+from loris.exceptions import ImageInfoError, JP2ExtractionError
 from loris.identifiers import CacheNamer
-from loris.jp2_extractor import JP2ExtractionError, JP2Extractor
-from loris.loris_exception import ImageInfoError
+from loris.jp2_extractor import JP2Extractor
 
 if TYPE_CHECKING:
     from loris.webapp import Loris

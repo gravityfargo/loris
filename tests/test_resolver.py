@@ -9,7 +9,7 @@ from urllib.parse import quote_plus, unquote
 import pytest
 import responses
 
-from loris.loris_exception import ConfigError, ResolverError
+from loris.exceptions import ConfigError, ResolverError
 from loris.resolver import (
     SimpleFSResolver,
     SimpleHTTPResolver,

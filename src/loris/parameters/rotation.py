@@ -4,7 +4,7 @@ import re
 from dataclasses import InitVar, dataclass, field
 from logging import getLogger
 
-from loris.loris_exception import IIIFSyntaxError
+from loris.exceptions import IIIFSyntaxError
 
 logger = getLogger(__name__)
 

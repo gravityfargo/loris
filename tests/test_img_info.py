@@ -8,9 +8,9 @@ from urllib.parse import unquote
 import pytest
 from werkzeug.datastructures import Headers
 
-from loris import img_info, loris_exception
+from loris import exceptions, img_info
+from loris.exceptions import ImageInfoError
 from loris.img_info import ImageInfo, InfoCache, Profile
-from loris.loris_exception import ImageInfoError
 from tests import loris_t
 
 
@@ -116,7 +116,7 @@ class InfoUnit(loris_t.LorisTest):
     def test_info_from_jpg_marked_as_jp2(self) -> None:
         fp = str(Path(self.test_img_dir) / "01" / "03" / "0001.jpg")
         fmt = "jp2"
-        with pytest.raises(loris_exception.ImageInfoError) as cm:
+        with pytest.raises(exceptions.ImageInfoError) as cm:
             img_info.ImageInfo(app=self.app, src_img_fp=fp, src_format=fmt)
         assert str(cm.value) == "Invalid JP2 file"
 
@@ -124,7 +124,7 @@ class InfoUnit(loris_t.LorisTest):
         fp = str(Path(self.test_img_dir) / "01" / "03" / "0001.jpg")
         fmt = "invalid_format"
         error_message = "Didn't get a source format, or at least one we recognize ('invalid_format')."
-        with pytest.raises(loris_exception.ImageInfoError) as cm:
+        with pytest.raises(exceptions.ImageInfoError) as cm:
             img_info.ImageInfo(app=self.app, src_img_fp=fp, src_format=fmt)
         assert str(cm.value) == error_message
 

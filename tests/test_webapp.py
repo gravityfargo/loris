@@ -16,7 +16,7 @@ from werkzeug.wrappers import Request
 from loris import img_info, webapp
 from loris.authorizer import NullAuthorizer
 from loris.constants import PROTOCOL
-from loris.loris_exception import ConfigError
+from loris.exceptions import ConfigError
 from loris.transforms import KakaduJP2Transformer, OPJ_JP2Transformer
 from loris.webapp import Loris, get_debug_config
 from tests import loris_t

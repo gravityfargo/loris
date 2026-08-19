@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from configobj import ConfigObj
 
 from loris import transforms
-from loris.loris_exception import ConfigError
+from loris.exceptions import ConfigError
 from loris.webapp import get_debug_config
 from tests import loris_t
 

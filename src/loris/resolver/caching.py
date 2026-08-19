@@ -6,8 +6,8 @@ from shutil import copy
 from typing import TYPE_CHECKING, Never
 from urllib.parse import unquote
 
+from loris.exceptions import ResolverError
 from loris.img_info import ImageInfo
-from loris.loris_exception import ResolverError
 from loris.resolver.abstract import _AbstractResolver
 
 if TYPE_CHECKING:

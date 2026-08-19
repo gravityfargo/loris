@@ -17,7 +17,7 @@ try:
 except ImportError:
     has_imagecms = False
 
-from loris.loris_exception import ConfigError
+from loris.exceptions import ConfigError
 
 if TYPE_CHECKING:
     from loris.img import ImageRequest

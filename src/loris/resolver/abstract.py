@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from loris import constants
-from loris.loris_exception import ResolverError
+from loris.exceptions import ResolverError
 
 if TYPE_CHECKING:
     from loris.img_info import ImageInfo

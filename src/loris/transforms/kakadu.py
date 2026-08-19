@@ -6,7 +6,7 @@ from logging import getLogger
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from loris.loris_exception import TransformError
+from loris.exceptions import TransformError
 from loris.transforms.jp2 import _AbstractJP2Transformer
 
 if TYPE_CHECKING:

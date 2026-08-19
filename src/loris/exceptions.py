@@ -30,10 +30,5 @@ class ConfigError(LorisError):
     """Raised for errors in the user config."""
 
 
-LorisException = LorisError
-SyntaxException = IIIFSyntaxError
-RequestException = RequestError
-ImageInfoException = ImageInfoError
-ResolverException = ResolverError
-TransformException = TransformError
-AuthorizerException = AuthorizerError
+class JP2ExtractionError(LorisError):
+    """Raised for errors when extracting data from a JP2 image."""

@@ -11,9 +11,9 @@ from urllib.parse import unquote
 import requests
 
 from loris import constants
+from loris.exceptions import ConfigError, ResolverError
 from loris.identifiers import CacheNamer, IdentRegexChecker
 from loris.img_info import ImageInfo
-from loris.loris_exception import ConfigError, ResolverError
 from loris.resolver.abstract import _AbstractResolver
 from loris.utils import safe_rename
 

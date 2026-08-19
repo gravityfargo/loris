@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from logging import getLogger
 
-from loris.loris_exception import ResolverError
+from loris.exceptions import ResolverError
 from loris.resolver.http import SimpleHTTPResolver
 
 logger = getLogger(__name__)

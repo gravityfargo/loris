@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis.strategies import text
 
 from loris import img_info
-from loris.loris_exception import IIIFSyntaxError, RequestError
+from loris.exceptions import IIIFSyntaxError, RequestError
 from loris.parameters import (
     FULL_MODE,
     PCT_MODE,
