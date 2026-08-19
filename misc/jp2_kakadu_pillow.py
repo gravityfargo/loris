@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL.Image import Resampling
 from PIL.ImageFile import Parser
 
 KDU_EXPAND = "/usr/local/bin/kdu_expand"
@@ -44,11 +44,13 @@ with Path(pipe_fp).open("rb") as f:
 # finish kdu
 kdu_exit = kdu_expand_proc.wait()
 if kdu_exit != 0:
-    map(sys.stderr.write, kdu_expand_proc.stderr)
+    if kdu_expand_proc.stderr is not None:
+        sys.stderr.buffer.write(kdu_expand_proc.stderr.read())
 else:
     # if kdu was successful, save to a jpg
-    map(sys.stdout.write, kdu_expand_proc.stdout)
-    im = im.resize((719, 900), resample=Image.ANTIALIAS)
+    if kdu_expand_proc.stdout is not None:
+        sys.stdout.buffer.write(kdu_expand_proc.stdout.read())
+    im = im.resize((719, 900), resample=Resampling.LANCZOS)
     im.save(OUT_JPG, quality=95)
 
 # remove the named pipe

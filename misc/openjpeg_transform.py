@@ -5,14 +5,15 @@ import sys
 import timeit
 from pathlib import Path
 
-from PIL import Image
+from PIL.Image import Image
+from PIL.Image import open as open_image
 from PIL.ImageFile import Parser
 
 
 def mk_tile_with_pil() -> None:
     jp2_with_tiles_fp = "../tests/img/01/02/0001.jp2"
-    im = Image.open(jp2_with_tiles_fp)
-    im.reduce = 2
+    im: Image = open_image(jp2_with_tiles_fp)
+    im.reduce = 2  # type: ignore[method-assign, assignment]
     im = im.crop((0, 0, 256, 256))
     im.save("/tmp/out.jpg")
 
@@ -65,7 +66,8 @@ def mk_tile_subproc() -> None:
     # finish opj
     opj_exit = opj_proc.wait()
     if opj_exit != 0:
-        map(sys.stderr.write, opj_proc.stderr)
+        if opj_proc.stderr is not None:
+            sys.stderr.buffer.write(opj_proc.stderr.read())
     else:
         # opj was successful, save to a jpg
         # map(sys.stdout.write, opj_proc.stdout)
