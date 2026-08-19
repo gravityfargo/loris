@@ -1,4 +1,16 @@
-.PHONY: pre-commit lint format typecheck test clean
+export COMPOSE_DOCKER_CLI_BUILD=1
+export BUILDKIT_PROGRESS=plain
+
+.PHONY: build run test-docker pre-commit lint format typecheck test clean
+
+build:
+	docker compose build
+
+run:
+	docker compose run --rm loris
+
+test-docker:
+	docker compose run --rm loris uv run pytest -v
 
 pre-commit: lint format typecheck test
 
@@ -7,6 +19,7 @@ lint:
 
 format:
 	uv run ruff format .
+	prettier --write .
 
 typecheck:
 	uv run mypy .
