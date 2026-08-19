@@ -1,22 +1,30 @@
 # Loris and OpenSeadragon with Docker in 10 minutes
 
-This guide assumes that you have [Docker](https://www.docker.com/) [installed](http://docs.docker.com/installation/#installation) and the [source code for Loris](https://github.com/pulibrary/loris) cloned. The result will be a Loris cluster running three nodes. 
+This guide assumes that you have [Docker](https://www.docker.com/)
+[installed](http://docs.docker.com/installation/#installation) and the
+[source code for Loris](https://github.com/pulibrary/loris) cloned. The result
+will be a Loris cluster running three nodes.
 
-Hints: 
- * Add yourself to the docker group so that you can run docker commands without `sudo`.
- * Make sure nothing is running on ports 80, 5001, 5002, or 5003 on your machine.
+Hints:
 
- 1. Get the image from [Docker Hub](https://registry.hub.docker.com/u/pulibrary/loris/)
+- Add yourself to the docker group so that you can run docker commands without
+  `sudo`.
+- Make sure nothing is running on ports 80, 5001, 5002, or 5003 on your machine.
+
+1.  Get the image from
+    [Docker Hub](https://registry.hub.docker.com/u/pulibrary/loris/)
 
     ```
     $ docker pull pulibrary/loris
     Pulling repository pulibrary/loris
-    946315b95896: Pulling dependent layers 
+    946315b95896: Pulling dependent layers
     [...] # this could take a while depending on your connection
-    ea9fd3e656a7: Download complete 
+    ea9fd3e656a7: Download complete
     ```
 
- 2. Set up a [data volume container](https://docs.docker.com/userguide/dockervolumes/). This will allow you to share the images and caches between nodes:
+2.  Set up a
+    [data volume container](https://docs.docker.com/userguide/dockervolumes/).
+    This will allow you to share the images and caches between nodes:
 
     ```
     $ docker run --name loris_data \
@@ -27,7 +35,7 @@ Hints:
     f7dd56bb5b7293b1f5e17fd4d6d6b7b42732e2aad288ada9e17b12280c03b6b8
     ```
 
- 3. Run three instances of Loris using the shared data:
+3.  Run three instances of Loris using the shared data:
 
     ```
     $ docker run --name loris_server_1 --volumes-from loris_data -d pulibrary/loris
@@ -38,7 +46,7 @@ Hints:
     f63d1e23a9fa9b574380cd54a0cb7407f6427dd7b45f71f1069839d9f5d91f80
     ```
 
- 4. Build an nginx container (pre-configured to work with our cluster)
+4.  Build an nginx container (pre-configured to work with our cluster)
 
     ```
     $ cd docker/nginx # this is in the loris source, wherever you cloned it
@@ -47,7 +55,7 @@ Hints:
     Successfully built df5fb4c53325
     ```
 
- 5. Run nginx as a proxy/balancer to our three servers:
+5.  Run nginx as a proxy/balancer to our three servers:
 
     ```
     $ docker run --name loris_proxy \
@@ -58,8 +66,11 @@ Hints:
     e32f35d702f75142ca8592ce070d814699555c8a83062e36bfb05219dbf4df78
     ```
 
-    (You could start more lorises and add them to the nginx config [here](https://github.com/pulibrary/loris/blob/development/docker/nginx/nginx.conf#L22-L26) )
+    (You could start more lorises and add them to the nginx config
+    [here](https://github.com/pulibrary/loris/blob/development/docker/nginx/nginx.conf#L22-L26)
+    )
 
- 6. Visit:
-     * [http://localhost/iiif/00000011.jp2/full/pct:10/0/default.jpg](http://localhost/iiif/00000011.jp2/full/pct:10/0/default.jpg) (for example)
-     * [http://localhost/](http://localhost/)
+6.  Visit:
+    - [http://localhost/iiif/00000011.jp2/full/pct:10/0/default.jpg](http://localhost/iiif/00000011.jp2/full/pct:10/0/default.jpg)
+      (for example)
+    - [http://localhost/](http://localhost/)

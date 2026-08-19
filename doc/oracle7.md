@@ -1,7 +1,10 @@
 # Installing Loris on a Python virtual environment and Apache mod_wsgi on Oracle Linux 7.x.
 
-The instructions below assume that you're logged in as root. If you're not, use `sudo` where applicable.  
-They also assume that your SELinux module is set to 'permissive' or 'disabled' (in `/etc/sysconfig/selinux`). If it's enabled you might have some issues with Loris not being able to write cache and temporary files.
+The instructions below assume that you're logged in as root. If you're not, use
+`sudo` where applicable.  
+They also assume that your SELinux module is set to 'permissive' or 'disabled'
+(in `/etc/sysconfig/selinux`). If it's enabled you might have some issues with
+Loris not being able to write cache and temporary files.
 
 ## Apache
 
@@ -28,19 +31,24 @@ yum install python-setuptools zlib-devel freetype libjpeg-turbo-devel openjpeg2 
 
 ```
 wget https://github.com/uclouvain/openjpeg/releases/download/v2.4.0/openjpeg-v2.4.0-linux-x86_64.tar.gz
-tar -xzvf openjpeg-v2.4.0-linux-x86_64.tar.gz 
+tar -xzvf openjpeg-v2.4.0-linux-x86_64.tar.gz
 cp openjpeg-v2.4.0-linux-x86_64/bin/* /usr/bin/
 cp -fR openjpeg-v2.4.0-linux-x86_64/lib/* /usr/lib/
 ```
 
 ## Python3 virtual environment.
-Here we are using the Python3 available with yum. If you want to use another Python 3 package then of course do install it via source code before proceeding with the next steps.
 
-Change to a directory where you want to put the environment. Here we are using /usr/local/ .
+Here we are using the Python3 available with yum. If you want to use another
+Python 3 package then of course do install it via source code before proceeding
+with the next steps.
+
+Change to a directory where you want to put the environment. Here we are using
+/usr/local/ .
 
 `python3 -m venv python3_venv`
 
-To activate that environment and therefore make sure you install all the packages locally and not globally:
+To activate that environment and therefore make sure you install all the
+packages locally and not globally:
 
 ```
 source python3_venv/bin/activate
@@ -58,7 +66,8 @@ pip install Pillow
 We add the loris user, which will be the user Loris will run with.  
 `adduser loris`
 
-Go to the directory you want to put Loris source code in (in our case /usr/local/)
+Go to the directory you want to put Loris source code in (in our case
+/usr/local/)
 
 ```
 git clone https://github.com/loris-imageserver/loris.git
@@ -102,7 +111,9 @@ Note: if your're using Python 3.8+ the WSGIScriptAlias line must be:
 
 `WSGIScriptAlias /loris /var/www/loris/loris.wsgi process-group=loris application-group=%{GLOBAL}`
 
-See [here](https://github.com/loris-imageserver/loris/blob/development/doc/apache.md) for more details.
+See
+[here](https://github.com/loris-imageserver/loris/blob/development/doc/apache.md)
+for more details.
 
 `nano /var/www/loris/loris.wsgi`
 
@@ -134,7 +145,10 @@ opj_decompress = '/usr/bin/opj_decompress' # r-x
 opj_libs = '/usr/lib' # r--
 ```
 
-See [here](https://github.com/loris-imageserver/loris/blob/development/doc/apache.md) for more information for deploying Loris with Apache, including a note for Python3.8+ users.
+See
+[here](https://github.com/loris-imageserver/loris/blob/development/doc/apache.md)
+for more information for deploying Loris with Apache, including a note for
+Python3.8+ users.
 
 ## Restart Apache every time the configuration changes:
 

@@ -19,7 +19,7 @@ lint:
 
 format:
 	uv run ruff format .
-	prettier --write .
+	prettier --prose-wrap always --write .
 
 typecheck:
 	uv run mypy .
