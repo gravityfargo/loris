@@ -1,0 +1,9 @@
+[pytest]
+addopts = [
+    "--maxfail=3",
+    "-q",
+    "--strict-markers",
+    "--cov",
+    "--cov-report=term-missing",
+]
+filterwarnings = ["error::DeprecationWarning"]

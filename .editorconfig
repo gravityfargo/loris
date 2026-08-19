@@ -1,0 +1,23 @@
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+charset = utf-8
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab
+
+# 2-space keeps renovate's package.json updates from conflicting on
+# indentation when its prs rebase. everything else follows [*] = 4-space.
+[package.json]
+indent_size = 2
+
+[pnpm-lock.yaml]
+generated_code = true

@@ -1,10 +1,17 @@
+from __future__ import annotations
+
+import contextlib
 import logging
+from typing import TYPE_CHECKING
 
 import pytest
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 
 @pytest.fixture
-def reset_logger():
+def reset_logger() -> Iterator[None]:
     """Reset the logger at the end of a test run."""
     yield
     logger = logging.getLogger()
@@ -17,10 +24,8 @@ def reset_logger():
     for f in list(logger.filters):
         logger.removeFilter(f)
 
-    try:
-        delattr(logger, 'handler_set')
-    except AttributeError:
-        pass
+    with contextlib.suppress(AttributeError):
+        delattr(logger, "handler_set")
 
     assert len(logger.handlers) == 0
     assert len(logger.filters) == 0

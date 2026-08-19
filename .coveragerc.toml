@@ -1,0 +1,8 @@
+[run]
+branch = true
+source = ["src"]
+
+[report]
+skip_covered = true
+sort = "-Cover"
+fail_under = 80
