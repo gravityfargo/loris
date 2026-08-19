@@ -18,10 +18,7 @@ class IdentRegexChecker:
     """
 
     def __init__(self, ident_regex: str | None) -> None:
-        if ident_regex is not None:
-            self.ident_regex = re.compile(ident_regex)
-        else:
-            self.ident_regex = None
+        self.ident_regex: re.Pattern[str] | None = re.compile(ident_regex) if ident_regex is not None else None
 
     def is_allowed(self, ident: str) -> bool:
         if self.ident_regex is None:

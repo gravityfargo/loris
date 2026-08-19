@@ -46,8 +46,8 @@ class Profile:
     Represents a profile, as descriped in § 5.3 of the IIIF Image API spec.
     """
 
-    compliance_uri = attr.ib(default="")
-    description = attr.ib(default=attr.Factory(dict))
+    compliance_uri: str = attr.ib(default="")
+    description: dict = attr.ib(default=attr.Factory(dict))
 
 
 class EnhancedJSONEncoder(json.JSONEncoder):
@@ -88,11 +88,7 @@ class ImageInfo(JP2Extractor):
     """
 
     __slots__ = (
-        "width",
-        "height",
         "scaleFactors",
-        "sizes",
-        "tiles",
         "profile",
         "service",
         "attribution",
@@ -100,7 +96,6 @@ class ImageInfo(JP2Extractor):
         "logo",
         "src_img_fp",
         "src_format",
-        "color_profile_bytes",
         "auth_rules",
     )
 
@@ -110,9 +105,9 @@ class ImageInfo(JP2Extractor):
         service: dict | None = None,
         attribution: str | None = None,
         license: str | None = None,
-        logo: dict | None = None,
+        logo: str | dict | None = None,
         src_img_fp: str = "",
-        src_format: str = "",
+        src_format: str | None = "",
         auth_rules: dict | None = None,
     ) -> None:
         self.src_img_fp = src_img_fp
@@ -125,10 +120,9 @@ class ImageInfo(JP2Extractor):
 
         # If constructed from JSON, the pixel info will already be processed
         if app:
-            try:
-                formats = app.transformers[src_format].target_formats
-            except KeyError:
+            if src_format is None or src_format not in app.transformers:
                 raise ImageInfoError(f"Didn't get a source format, or at least one we recognize ({src_format!r}).")
+            formats = app.transformers[src_format].target_formats
             # Finish setting up the info from the image file
             self.from_image_file(formats, app.max_size_above_full)
 
@@ -184,7 +178,7 @@ class ImageInfo(JP2Extractor):
         # Assumes that the image exists and the format is supported. Exceptions
         # should be raised by the resolver if that's not the case.
         self.tiles = []
-        self.sizes = None
+        self.sizes = []
         self.scaleFactors = None
 
         profile_description = {
@@ -235,7 +229,7 @@ class ImageInfo(JP2Extractor):
         return int(ceil(dim_len * 1.0 / scale))
 
     def _get_iiif_info(self) -> dict:
-        d = {}
+        d: dict = {}
         d["@context"] = CONTEXT
         d["profile"] = self.profile
         d["width"] = self.width
@@ -300,7 +294,7 @@ class InfoCache:
         """
         self.root = root
         self.size = size
-        self._dict = OrderedDict()  # keyed by URL, so we don't need
+        self._dict: OrderedDict[str, tuple[ImageInfo, datetime]] = OrderedDict()  # keyed by URL, so we don't need
         # to separate HTTP and HTTPS
         self._lock = Lock()
 
@@ -338,7 +332,7 @@ class InfoCache:
                 lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=UTC)
                 info_and_lastmod = (info, lastmod)
                 # into mem:
-                self.__setitem__(ident, info, _to_fs=False)
+                self._set(ident, info, to_fs=False)
 
         # If a source image is referred to in a cached info.json, check that it exists on disk.
         if info_and_lastmod:
@@ -361,9 +355,12 @@ class InfoCache:
             raise KeyError
         return info_lastmod
 
-    def __setitem__(self, ident: str, info: ImageInfo, _to_fs: bool = True) -> None:
+    def __setitem__(self, ident: str, info: ImageInfo) -> None:
+        self._set(ident, info, to_fs=True)
+
+    def _set(self, ident: str, info: ImageInfo, to_fs: bool) -> None:
         info_fp = self._get_info_fp(ident)
-        if _to_fs:
+        if to_fs:
             # to fs
             logger.debug("ident passed to __setitem__: %s", ident)
             dp = str(Path(info_fp).parent)
@@ -384,7 +381,7 @@ class InfoCache:
         # The info file cache on disk must already exist before
         # this is called - it's where the mtime gets drawn from.
         # aka, nothing outside of this class should be using
-        # _to_fs=False
+        # to_fs=False
         if self.size > 0:
             lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=UTC)
             with self._lock:

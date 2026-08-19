@@ -31,12 +31,12 @@ class ImageRequest:
 
     """
 
-    ident = attr.ib(converter=unquote)
-    region_value = attr.ib(converter=unquote)
-    size_value = attr.ib(converter=unquote)
-    rotation_value = attr.ib()
-    quality = attr.ib()
-    format = attr.ib()
+    ident: str = attr.ib(converter=unquote)
+    region_value: str = attr.ib(converter=unquote)
+    size_value: str = attr.ib(converter=unquote)
+    rotation_value: str = attr.ib()
+    quality: str = attr.ib()
+    format: str = attr.ib()
 
     @property
     def cache_path(self) -> str:
@@ -95,7 +95,7 @@ class ImageRequest:
         return (size_param.w > max_width) or (size_param.h > max_height)
 
 
-class ImageCache(dict):
+class ImageCache:
     def __init__(self, cache_root: str) -> None:
         self.cache_root = cache_root
 

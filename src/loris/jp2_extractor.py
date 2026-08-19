@@ -13,11 +13,14 @@ import logging
 import os
 import struct
 from collections import deque
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
 
 import attr
 
 from loris.loris_exception import LorisError
+
+if TYPE_CHECKING:
+    from loris.img_info import Profile
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +58,7 @@ def _read_jp2_until_match(jp2: BinaryIO, match: bytes) -> None:
     Continue to read bytes from ``jp2`` until ``match`` is encountered,
     at which point rewind so the stream starts just before ``match``.
     """
-    window = collections.deque([], len(match))
+    window: collections.deque[bytes] = collections.deque([], len(match))
     while b"".join(window) != match:
         b = jp2.read(1)
         c = struct.unpack("c", b)[0]
@@ -72,7 +75,18 @@ class JP2Extractor:
     separately for easier testing.
     """
 
-    __slots__ = ()
+    __slots__ = ("width", "height", "tiles", "sizes", "color_profile_bytes")
+
+    width: int
+    height: int
+    tiles: list[dict]
+    sizes: list[dict]
+    color_profile_bytes: bytes | None
+    profile: Profile
+
+    if TYPE_CHECKING:
+
+        def sizes_for_scales(self, scales: list[int]) -> list[tuple[int, int]]: ...
 
     def _check_signature_box(self, jp2: BinaryIO) -> None:
         """
@@ -383,7 +397,7 @@ class JP2Extractor:
 
         scale_factors = []
 
-        window = deque(jp2.read(2), 2)
+        window: deque[bytes] = deque(struct.unpack("2c", jp2.read(2)), 2)
         while (window[0] != b"\xff") or (window[1] != b"\x52"):  # (COD - required, see pg 14)
             window.append(jp2.read(1))
 

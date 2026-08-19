@@ -9,7 +9,8 @@ from math import ceil, log
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PIL import Image
+from PIL.Image import Dither, Image, Resampling
+from PIL.Image import open as open_image
 from PIL.ImageOps import mirror
 
 # This import is only used for converting embedded color profiles to sRGB,
@@ -80,7 +81,10 @@ class _AbstractTransformer:
         return self.config.get("srgb_profile_fp")
 
     def _map_im_profile_to_srgb(self, im: Image, input_profile: BytesIO) -> Image:
-        return profileToProfile(im, input_profile, self.srgb_profile_fp)
+        assert self.srgb_profile_fp is not None
+        converted = profileToProfile(im, input_profile, self.srgb_profile_fp)
+        assert converted is not None
+        return converted
 
     def _derive_with_pil(  # noqa: PLR0917
         self,
@@ -129,7 +133,7 @@ class _AbstractTransformer:
         if size_param.canonical_uri_value != "full":
             wh = [int(size_param.w), int(size_param.h)]
             logger.debug("Resizing to: %r", wh)
-            im = im.resize(wh, resample=Image.LANCZOS)
+            im = im.resize(wh, resample=Resampling.LANCZOS)
 
         rotation_param = image_request.rotation_param()
 
@@ -165,7 +169,7 @@ class _AbstractTransformer:
 
             elif image_request.quality == "bitonal":
                 # not 1-bit w. JPG
-                dither = Image.FLOYDSTEINBERG if self.dither_bitonal_images else Image.NONE
+                dither = Dither.FLOYDSTEINBERG if self.dither_bitonal_images else Dither.NONE
                 im = im.convert("1", dither=dither)
 
         if image_request.format == "jpg":
@@ -191,7 +195,7 @@ class _AbstractTransformer:
 
 class _PillowTransformer(_AbstractTransformer):
     def transform(self, target_fp: str, image_request: ImageRequest, image_info: ImageInfo) -> None:
-        im = Image.open(image_info.src_img_fp)
+        im = open_image(image_info.src_img_fp)
         self._derive_with_pil(im=im, target_fp=target_fp, image_request=image_request, image_info=image_info)
 
 
@@ -211,6 +215,8 @@ class _AbstractJP2Transformer(_AbstractTransformer):
     """
     Shared methods and configuration for the Kakadu and OpenJPEG transformers.
     """
+
+    env: dict[str, str] | None
 
     def __init__(self, config: dict) -> None:
         self.tmp_dp = config["tmp_dp"]
@@ -262,7 +268,7 @@ class _AbstractJP2Transformer(_AbstractTransformer):
                 msg = f"{msg}; stdout: {decode_bytes(e.stdout)}"
             raise RuntimeError(msg)
         # now open that image with Pillow
-        im = Image.open(tmp_img_fp)
+        im: Image = open_image(tmp_img_fp)
         try:
             if self.map_profile_to_srgb and image_info.color_profile_bytes:
                 emb_profile = BytesIO(image_info.color_profile_bytes)

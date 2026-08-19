@@ -129,10 +129,10 @@ class SimpleFSResolver(_AbstractResolver):
         return self.source_file_path(ident) is not None
 
     def resolve(self, app: Loris, ident: str, base_uri: str) -> ImageInfo:
-        if not self.is_resolvable(ident):
+        source_fp = self.source_file_path(ident)
+        if source_fp is None:
             self.raise_404_for_ident(ident)
 
-        source_fp = self.source_file_path(ident)
         format_ = self.format_from_ident(ident)
         auth_rules = self.get_auth_rules(ident, source_fp)
         return ImageInfo(app=app, src_img_fp=source_fp, src_format=format_, auth_rules=auth_rules)

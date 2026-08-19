@@ -174,22 +174,22 @@ def configure_logging(config: dict) -> logging.Logger:
             # This should be protected by ``_validate_logging_config()``.
             raise AssertionError("Should not be reachable")
 
-        logger.handler_set = True
+        logger.handler_set = True  # type: ignore[attr-defined]
     return logger
 
 
 class StdErrFilter(logging.Filter):
     """Logging filter for stderr"""
 
-    def filter(self, record: logging.LogRecord) -> int:
-        return 1 if record.levelno >= 30 else 0
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.levelno >= 30
 
 
 class StdOutFilter(logging.Filter):
     """Logging filter for stdout"""
 
-    def filter(self, record: logging.LogRecord) -> int:
-        return 1 if record.levelno <= 20 else 0
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.levelno <= 20
 
 
 class LorisResponse(Response):
@@ -258,7 +258,7 @@ class LorisRequest:
 
     def _dissect_uri(self) -> None:
         self.ident = ""
-        self.params = ""
+        self.params: str | dict[str, str] = ""
         # handle some initial static views first
         if self._path == "/":
             self.request_type = "index"
@@ -347,11 +347,9 @@ class Loris:
         self.app_configs = app_configs
         self.logger = configure_logging(app_configs["logging"])
         self.logger.debug("Loris initialized with these settings:")
-        [
-            self.logger.debug("%s.%s=%s", key, sub_key, self.app_configs[key][sub_key])
-            for key in self.app_configs
-            for sub_key in self.app_configs[key]
-        ]
+        for key in self.app_configs:
+            for sub_key in self.app_configs[key]:
+                self.logger.debug("%s.%s=%s", key, sub_key, self.app_configs[key][sub_key])
 
         # make the loris.Loris configs attrs for easier access
         _loris_config = self.app_configs["loris.Loris"]
@@ -476,6 +474,7 @@ class Loris:
 
         # request_type == 'image':
         params = loris_request.params
+        assert isinstance(params, dict)
         fmt = params["format"]
         if fmt not in self.app_configs["transforms"]["target_formats"]:
             return BadRequestResponse(f'"{fmt}" is not a supported format')
@@ -539,7 +538,7 @@ class Loris:
                 r.location = authed["location"]
             # Otherwise we're okay
 
-        if ims and ims >= last_mod:
+        if ims and last_mod and ims >= last_mod:
             self.logger.debug("Sent 304 for %s ", ident)
             r.status_code = 304
         else:
@@ -651,17 +650,17 @@ class Loris:
             # The stamp from the FS needs to be rounded using the same precision
             # as when went sent it, so for an accurate comparison turn it into
             # an http date and then parse it again :-( :
-            img_last_mod = parse_date(http_date(img_last_mod))
-            self.logger.debug("Time from FS (default, rounded): %s", img_last_mod)
-            self.logger.debug("Time from IMS Header (parsed): %s", parse_date(ims_hdr))
-            # ims_hdr = parse_date(ims_hdr) # catch parsing errors?
-            if ims_hdr and parse_date(ims_hdr) >= img_last_mod:
+            last_mod_rounded = parse_date(http_date(img_last_mod))
+            self.logger.debug("Time from FS (default, rounded): %s", last_mod_rounded)
+            ims = parse_date(ims_hdr)
+            self.logger.debug("Time from IMS Header (parsed): %s", ims)
+            if ims and last_mod_rounded and ims >= last_mod_rounded:
                 self.logger.debug("Sent 304 for %s ", fp)
                 r.status_code = 304
                 return r
             r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
             r.status_code = 200
-            r.last_modified = img_last_mod
+            r.last_modified = last_mod_rounded
             r.headers["Content-Length"] = Path(fp).stat().st_size
             r.response = Path(fp).open("rb")  # noqa: SIM115
 
@@ -733,6 +732,7 @@ possible that there was a problem with the source file
             temp_fp = temp_file.name
 
         try:
+            assert image_info.src_format is not None
             transformer = self.transformers[image_info.src_format]
             transformer.transform(target_fp=temp_fp, image_request=image_request, image_info=image_info)
             derivative_size = Path(temp_fp).stat().st_size
