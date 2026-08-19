@@ -1,18 +1,10 @@
 import contextlib
 import json
+from urllib.parse import urlencode, urlparse
+from urllib.request import Request, urlopen
 
 from bottle import Bottle, LocalResponse, abort, auth_basic, parse_auth, redirect, request, response, run
 from bottle import debug as set_debug
-
-try:
-    from urllib import urlencode
-
-    from urllib2 import Request, urlopen
-except ImportError:
-    from urllib.parse import urlencode
-    from urllib.request import Request, urlopen
-
-from urlparse import urlparse
 
 # The IP authentication class just won't work without this
 # but others will be fine
@@ -116,7 +108,11 @@ class AuthNHandler:
 
     def kdf(self) -> PBKDF2HMAC:
         return PBKDF2HMAC(
-            algorithm=hashes.SHA256(), length=32, salt=self.salt, iterations=100000, backend=default_backend()
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=self.salt.encode("utf-8"),
+            iterations=100000,
+            backend=default_backend(),
         )
 
     @staticmethod
@@ -124,15 +120,15 @@ class AuthNHandler:
         ccslds = ["co", "org", "com", "net", "ac", "edu", "gov", "mil", "or", "gen", "govt", "school", "sch"]
         if not origin.startswith("http"):
             origin = "http://" + origin
-        u = urlparse(origin)
-        domain = u.hostname.split(".")
+        hostname = urlparse(origin).hostname or ""
+        domain = hostname.split(".")
 
         if len(domain) >= 3 and domain[-2] in ccslds:
             # foo.x.cctld
             secret = ".".join(domain[-3:])
         elif domain[-1].isdigit():
             # 10.0.0.1
-            secret = u.hostname
+            secret = hostname
         elif len(domain) >= 2:
             # foo.gtld
             secret = ".".join(domain[-2:])
@@ -150,28 +146,28 @@ class AuthNHandler:
         if self.use_jwt:
             value["exp"] = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=self.cookie_expiresIn)
             print(f"Issuing cookie to origin {origin}, expires at {value['exp']}")
-            value = jwt.encode(value, secret, algorithm="HS256")
+            cookie_value = jwt.encode(value, secret, algorithm="HS256")
         else:
-            key = base64.urlsafe_b64encode(self.kdf().derive(secret))
+            key = base64.urlsafe_b64encode(self.kdf().derive(secret.encode("utf-8")))
             fern = Fernet(key)
-            value = fern.encrypt("{}|{}".format(origin, value.encode("utf-8")))
+            cookie_value = fern.encrypt(f"{origin}|{json.dumps(value)}".encode()).decode("utf-8")
 
         if self.cookie_domain:
             response.set_cookie(
                 self.cookie_name,
-                value,
+                cookie_value,
                 max_age=self.cookie_expiresIn,
                 httponly=True,
                 domain=self.cookie_domain,
                 path=self.cookie_path,
             )
         else:
-            response.set_cookie(self.cookie_name, value, max_age=self.cookie_expiresIn, httponly=True)
+            response.set_cookie(self.cookie_name, cookie_value, max_age=self.cookie_expiresIn, httponly=True)
 
     def token_extra(self) -> dict:
         return {}
 
-    def cookie_to_token(self, cookie: dict) -> dict:
+    def cookie_to_token(self, cookie: dict | str) -> dict | str:
         # this is okay, so long as the encryption keys are different
         return cookie
 
@@ -183,16 +179,17 @@ class AuthNHandler:
         origin = request.query.get("origin", "*")
         borigin = self.basic_origin(origin)
 
-        info = request.get_cookie(self.cookie_name, "")
-        data = {}
+        cookie_value = request.get_cookie(self.cookie_name, "")
+        data: dict = {}
+        info: dict | str
         try:
             secret = f"{self.cookie_secret}-{borigin}"
             if self.use_jwt:
-                info = jwt.decode(info, secret, algorithms=["HS256"])
+                info = jwt.decode(cookie_value, secret, algorithms=["HS256"])
             else:
-                key = base64.urlsafe_b64encode(self.kdf().derive(secret))
+                key = base64.urlsafe_b64encode(self.kdf().derive(secret.encode("utf-8")))
                 fern = Fernet(key)
-                info = fern.decrypt(info.encode("utf-8"))
+                info = fern.decrypt(cookie_value.encode("utf-8")).decode("utf-8")
                 if not info.startswith(borigin):
                     # Hmmm... hack attempt?
                     data = {"error": "invalidCredentials", "description": "Login details invalid"}
@@ -207,7 +204,7 @@ class AuthNHandler:
             token = self.cookie_to_token(info)
             secret = f"{self.token_secret}-{borigin}"
 
-            if self.use_jwt:
+            if self.use_jwt and isinstance(token, dict):
                 token["exp"] = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=self.token_expiresIn)
                 print(f"Issuing token to origin {origin}, expires at {token['exp']}")
                 if self.token_iss:
@@ -219,9 +216,9 @@ class AuthNHandler:
                     token.update(extra)
                 value = jwt.encode(token, secret, algorithm="HS256")
             else:
-                key = base64.urlsafe_b64encode(self.kdf().derive(secret))
+                key = base64.urlsafe_b64encode(self.kdf().derive(secret.encode("utf-8")))
                 fern = Fernet(key)
-                value = fern.encrypt(token)
+                value = fern.encrypt(str(token).encode("utf-8")).decode("utf-8")
             data = {"accessToken": value, "expiresIn": self.token_expiresIn}
 
         if msg_id:
@@ -331,7 +328,7 @@ class OAuthHandler(AuthNHandler):
         }
         payload = urlencode(params)
         url = self.GOOGLE_OAUTH2_URL + "token"
-        req = Request(url, payload)
+        req = Request(url, payload.encode("utf-8"))
         return json.loads(urlopen(req).read())
 
     def _get_data(self, response: dict) -> dict:
@@ -387,6 +384,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-else:
-    app = AuthApp()
-    application = app.get_bottle_app()

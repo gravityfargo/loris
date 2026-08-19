@@ -6,13 +6,11 @@
 from __future__ import annotations
 
 import base64
-import contextlib
 from logging import getLogger
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import jwt
-import requests
 
 # See: https://cryptography.io/en/latest/fernet/#using-passwords-with-fernet
 from cryptography.fernet import Fernet
@@ -34,7 +32,7 @@ class _AbstractAuthorizer:
     def __init__(self, config: dict) -> None:
         self.config = config
         self.cookie_name = config.get("cookie_name", "iiif_access_cookie")
-        self.service_template = {
+        self.service_template: dict = {
             "@context": "http://iiif.io/api/auth/1/context.json",
             "@id": "",
             "profile": "",
@@ -222,15 +220,15 @@ class RulesAuthorizer(_AbstractAuthorizer):
         ccslds = ["co", "org", "com", "net", "ac", "edu", "gov", "mil", "or", "gen", "govt", "school", "sch"]
         if not origin.startswith("http"):
             origin = "http://" + origin
-        u = urlparse(origin)
-        domain = u.hostname.split(".")
+        hostname = urlparse(origin).hostname or ""
+        domain = hostname.split(".")
 
         if len(domain) >= 3 and domain[-2] in ccslds:
             # foo.x.cctld
             secret = ".".join(domain[-3:])
         elif domain[-1].isdigit():
             # 10.0.0.1
-            secret = u.hostname
+            secret = hostname
         elif len(domain) >= 2:
             # foo.gtld
             secret = ".".join(domain[-2:])
@@ -243,7 +241,7 @@ class RulesAuthorizer(_AbstractAuthorizer):
         return [value]
 
     def _roles_from_value(self, value: dict | str) -> list:
-        if type(value) is dict:
+        if isinstance(value, dict):
             # JWT
             roles = value.get(self.roles_key, [])
             if not roles:
@@ -256,56 +254,53 @@ class RulesAuthorizer(_AbstractAuthorizer):
 
         ### Use request to determine type of request
 
-        origin = request.headers.get("origin", "")
-        if not origin:
-            origin = request.headers.get("referer", "*")
-        origin = self.basic_origin(origin).encode("utf8")
+        header_origin = request.headers.get("origin", "")
+        if not header_origin:
+            header_origin = request.headers.get("referer", "*")
+        origin = self.basic_origin(header_origin).encode("utf8")
 
         logger.debug("Got basic origin: %s", origin)
 
         if request.path.endswith("info.json"):
-            token = request.headers.get("Authorization", "")
-            if not isinstance(token, bytes):
+            auth_header = request.headers.get("Authorization", "") or ""
+            if isinstance(auth_header, bytes):
+                token = auth_header
+            else:
                 logger.warning("encoding Authorization header as utf8")
-                token = token.encode("utf8")
-            token = token.replace(b"Bearer", b"")
-            cval = token.strip()
+                token = auth_header.encode("utf8")
+            cval = token.replace(b"Bearer", b"").strip()
             if not cval:
                 return []
             secret = b"-".join([self.token_secret, origin])
         else:
-            cval = request.cookies.get(self.cookie_name)
-            if not cval:
+            cookie = request.cookies.get(self.cookie_name)
+            if not cookie:
                 return []
+            cval = cookie if isinstance(cookie, bytes) else cookie.encode("utf8")
             secret = b"-".join([self.cookie_secret, origin])
-
-        if not isinstance(cval, bytes):
-            cval = cval.encode("utf8")
 
         if self.use_jwt:
             try:
-                value = jwt.decode(cval, secret, algorithms=["HS256"])
+                payload = jwt.decode(cval, secret, algorithms=["HS256"])
             except jwt.ExpiredSignatureError as err:
-                value = jwt.decode(
+                payload = jwt.decode(
                     cval,
                     secret,
                     algorithms=["HS256"],
                     options={"verify_signature": False},
                 )
-                logger.debug(value)
+                logger.debug(payload)
                 raise AuthorizerError(f"Credentials have expired: {err!r}")
-        else:
-            key = base64.urlsafe_b64encode(self.kdf().derive(secret))
-            fern = Fernet(key)
-            value = fern.decrypt(cval)
-            if not value.startswith(origin):
-                # Cookie/Token theft
-                return []
-            value = value[len(origin) + 1 :]
+            return self._roles_from_value(payload)
 
-        with contextlib.suppress(AttributeError):
-            value = value.decode("utf8")
-        return self._roles_from_value(value)
+        key = base64.urlsafe_b64encode(self.kdf().derive(secret))
+        fern = Fernet(key)
+        decrypted = fern.decrypt(cval)
+        if not decrypted.startswith(origin):
+            # Cookie/Token theft
+            return []
+        identity = decrypted[len(origin) + 1 :].decode("utf8")
+        return self._roles_from_value(identity)
 
     def find_best_tier(self, tiers: list[dict], userroles: set[str]) -> str:
         for t in tiers:
@@ -382,42 +377,3 @@ class RulesAuthorizer(_AbstractAuthorizer):
         }
 
         return {"service": service}
-
-
-class ExternalAuthorizer(_AbstractAuthorizer):
-    """
-    Pass info through to remote backend system for auth'z business logic
-    """
-
-    # Should pass in options/info from resolver!
-
-    def __init__(self, config: dict) -> None:
-        super().__init__(config)
-        self.authorized_url = config.get("authorized_url", "")
-        self.protected_url = config.get("protected_url", "")
-        self.services_url = config.get("services_url", "")
-
-    def is_protected(self, info: ImageInfo) -> None:
-        # http://somewhere.org/path/to/service
-        # using POST to ensure data doesn't end up in logs
-        data = {
-            "id": info.ident,
-            "fp": info.src_img_fp,
-        }
-        requests.post(self.protected_url, data=data)
-
-    def is_authorized(self, info: ImageInfo, cookie: str = "", token: str = "") -> None:
-        data = {
-            "id": info.ident,
-            "fp": info.src_img_fp,
-            "cookie": cookie,
-            "token": token,
-        }
-        requests.post(self.authorized_url, data=data)
-
-    def get_services_info(self, info: ImageInfo) -> None:
-        data = {
-            "id": info.ident,
-            "fp": info.src_img_fp,
-        }
-        requests.post(self.services_url, data=data)
