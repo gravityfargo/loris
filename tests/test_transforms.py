@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import unittest
+from typing import TYPE_CHECKING
 
+import PIL.Image
 import pytest
-from PIL import Image
+
+if TYPE_CHECKING:
+    from PIL.Image import Image
+    from configobj import ConfigObj
 
 from loris import transforms
 from loris.loris_exception import ConfigError
@@ -16,6 +21,13 @@ class ColorConversionMixin:
     Adds a helper method for testing that a transformer can edit the
     embedded color profile on an image.
     """
+
+    if TYPE_CHECKING:
+        srgb_color_profile_fp: str
+
+        def request_image_from_client(self, request_path: str) -> Image: ...
+
+        def build_client_from_config(self, config: ConfigObj) -> None: ...
 
     def _assert_can_edit_embedded_color_profile(self, ident: str, transformer: str, debug_config: str = "kdu") -> None:
         request_path = f"/{ident}/full/full/0/default.jpg"
@@ -44,6 +56,11 @@ class _ResizingTestMixin:
     """
     Tests that image resizing works correctly.
     """
+
+    if TYPE_CHECKING:
+        ident: str
+
+        def request_image_from_client(self, request_path: str) -> Image: ...
 
     def test_resizing_image_with_fixed_width(self) -> None:
         request_path = f"/{self.ident}/full/300,/0/default.jpg"
@@ -81,7 +98,7 @@ class TestAbstractTransformer:
             }
         )
         with pytest.raises(NotImplementedError) as err:
-            e.transform(target_fp=None, image_request=None, image_info=None)
+            e.transform(target_fp=None, image_request=None, image_info=None)  # type: ignore[arg-type]
         assert str(err.value) == "transform() not implemented for ExampleTransformer"
 
     @pytest.mark.parametrize(
@@ -331,15 +348,15 @@ class TestPILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestM
         self.request_image_from_client(request_path)
 
     def test_respects_pil_max_image_pixels(self) -> None:
-        default_max_pixels = Image.MAX_IMAGE_PIXELS
+        default_max_pixels = PIL.Image.MAX_IMAGE_PIXELS
         try:
             config = get_debug_config("kdu")
             config["transforms"]["pil_max_image_pixels"] = 1
             self.build_client_from_config(config)
             request_path = f"/{self.ident}/full/300,300/0/default.jpg"
-            with pytest.raises(Image.DecompressionBombError):
+            with pytest.raises(PIL.Image.DecompressionBombError):
                 self.request_image_from_client(request_path)
         finally:
             # Because we have to mutate a value in an external library
             # it must be reset at the end of this test
-            Image.MAX_IMAGE_PIXELS = default_max_pixels
+            PIL.Image.MAX_IMAGE_PIXELS = default_max_pixels

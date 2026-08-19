@@ -1,12 +1,16 @@
 import shutil
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
 import responses
 
 from loris.loris_exception import ConfigError, ResolverError
 from loris.resolver import SimpleHTTPResolver
+
+if TYPE_CHECKING:
+    from loris.webapp import Loris
 
 
 class SimpleHTTPResolverTest(unittest.TestCase):
@@ -87,12 +91,12 @@ class SimpleHTTPResolverTest(unittest.TestCase):
     @responses.activate
     def test_bad_url(self) -> None:
         with pytest.raises(ResolverError):
-            self.resolver.resolve(None, self.not_identifier_url, "")
+            self.resolver.resolve(cast("Loris", None), self.not_identifier_url, "")
 
     @responses.activate
     def test_does_not_exist(self) -> None:
         with pytest.raises(ResolverError):
-            self.resolver.resolve(None, self.not_identifier, "")
+            self.resolver.resolve(cast("Loris", None), self.not_identifier, "")
 
     @responses.activate
     def test_cached_file_for_ident(self) -> None:
@@ -103,7 +107,7 @@ class SimpleHTTPResolverTest(unittest.TestCase):
     @responses.activate
     def test_resolve_001(self) -> None:
         expected_resolved = self.expected_filepath
-        ii = self.resolver.resolve(None, self.identifier, "")
+        ii = self.resolver.resolve(cast("Loris", None), self.identifier, "")
         assert ii.src_img_fp == expected_resolved
         # Make sure the file exists in the cache
         assert Path(self.expected_filepath).is_file()
@@ -131,7 +135,7 @@ class SimpleHTTPResolverConfigTest(unittest.TestCase):
         self.cache_dir = str(tests_dir / "cache")
 
     def test_no_config(self) -> None:
-        config = {}
+        config: dict = {}
         with pytest.raises(ConfigError):
             SimpleHTTPResolver(config)
 

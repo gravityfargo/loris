@@ -15,7 +15,7 @@ from tests import loris_t
 
 
 class MockApp:
-    transformers = {}
+    transformers: dict[str, list[str]] = {}
     max_size_above_full = 200
 
     def __init__(self, formats: list[str] = ["jpg", "png", "gif", "webp"], msaf: int = 200) -> None:
@@ -264,7 +264,7 @@ class TestImageInfo:
             info.from_image_file()
 
     def test_profile_from_json_no_profile(self) -> None:
-        existing_info = {}
+        existing_info: dict[str, object] = {}
         info = ImageInfo.from_json(json.dumps(existing_info))
 
         assert info.profile.compliance_uri == ""

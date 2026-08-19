@@ -11,11 +11,11 @@ from pathlib import Path
 from shutil import rmtree
 from typing import TYPE_CHECKING
 
-from PIL import Image
+from PIL.Image import Image
+from PIL.Image import open as open_image
 from werkzeug.test import Client
 
 if TYPE_CHECKING:
-    from PIL.Image import Image  # noqa: TC004
     from configobj import ConfigObj
 
 from loris.webapp import Loris, get_debug_config
@@ -87,7 +87,7 @@ class LorisTest(unittest.TestCase):
         self.test_jpeg_id = "01%2F03%2F0001.jpg"
         self.test_jpeg_uri = f"{self.URI_BASE}/{self.test_jpeg_id}"
         self.test_jpeg_dims = (3600, 2987)  # w,h
-        self.test_jpeg_sizes = []
+        self.test_jpeg_sizes: list[dict] = []
 
         self.test_jpeg_grid_fp = str(test_img_dir / "black_white_grid.jpg")
         self.test_jpeg_grid_id = "black_white_grid.jpg"
@@ -98,7 +98,7 @@ class LorisTest(unittest.TestCase):
         self.test_tiff_id = "01%2F04%2F0001.tif"
         self.test_tiff_uri = f"{self.URI_BASE}/{self.test_tiff_id}"
         self.test_tiff_dims = (839, 1080)
-        self.test_tiff_sizes = []
+        self.test_tiff_sizes: list[dict] = []
 
         self.test_png_fp = str(test_img_dir / "henneken.png")
         self.test_png_fp2 = str(test_img_dir2 / "henneken.png")
@@ -106,7 +106,7 @@ class LorisTest(unittest.TestCase):
         self.test_png_id = "henneken.png"
         self.test_png_uri = f"{self.URI_BASE}/{self.test_png_id}"
         self.test_png_dims = (504, 360)  # w,h
-        self.test_png_sizes = []
+        self.test_png_sizes: list[dict] = []
 
         self.test_altpng_id = "foo.png"
         self.test_altpng_fp = str(test_img_dir2 / "foo.png")
@@ -175,4 +175,4 @@ class LorisTest(unittest.TestCase):
         assert resp.status_code == 200
 
         image_bytes = BytesIO(resp.data)
-        return Image.open(image_bytes)
+        return open_image(image_bytes)

@@ -28,6 +28,12 @@ def _get_werkzeug_request(path: str) -> Request:
     return Request(env)
 
 
+def _image_params(loris_request: webapp.LorisRequest) -> dict[str, str]:
+    params = loris_request.params
+    assert isinstance(params, dict)
+    return params
+
+
 class TestDebugConfig:
     def test_debug_config_gives_kakadu_transformer(self) -> None:
         config = webapp.get_debug_config("kdu")
@@ -199,68 +205,68 @@ class TestLorisRequest(TestCase):
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["region"] == "square"
+        assert _image_params(loris_request)["region"] == "square"
         path = f"/{self.test_jp2_color_id}/0,0,500,500/full/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["region"] == "0,0,500,500"
+        assert _image_params(loris_request)["region"] == "0,0,500,500"
         path = f"/{self.test_jp2_color_id}/pct:41.6,7.5,40,70/full/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["region"] == "pct:41.6,7.5,40,70"
+        assert _image_params(loris_request)["region"] == "pct:41.6,7.5,40,70"
 
     def test_img_size(self) -> None:
         path = f"/{self.test_jp2_color_id}/full/full/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["size"] == "full"
+        assert _image_params(loris_request)["size"] == "full"
         path = f"/{self.test_jp2_color_id}/full/max/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["size"] == "max"
+        assert _image_params(loris_request)["size"] == "max"
         path = f"/{self.test_jp2_color_id}/full/150,/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["size"] == "150,"
+        assert _image_params(loris_request)["size"] == "150,"
         path = f"/{self.test_jp2_color_id}/full/pct:50/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["size"] == "pct:50"
+        assert _image_params(loris_request)["size"] == "pct:50"
         path = f"/{self.test_jp2_color_id}/full/!225,100/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["size"] == "!225,100"
+        assert _image_params(loris_request)["size"] == "!225,100"
 
     def test_img_rotation(self) -> None:
         path = f"/{self.test_jp2_color_id}/full/full/0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["rotation"] == "0"
+        assert _image_params(loris_request)["rotation"] == "0"
         path = f"/{self.test_jp2_color_id}/full/full/22.5/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["rotation"] == "22.5"
+        assert _image_params(loris_request)["rotation"] == "22.5"
         path = f"/{self.test_jp2_color_id}/full/full/!0/default.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["rotation"] == "!0"
+        assert _image_params(loris_request)["rotation"] == "!0"
 
     def test_img_quality(self) -> None:
         path = f"/{self.test_jp2_color_id}/full/full/0/gray.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["quality"] == "gray"
+        assert _image_params(loris_request)["quality"] == "gray"
         path = f"/{self.test_jp2_color_id}/full/full/0/native.jpg"
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
@@ -271,7 +277,7 @@ class TestLorisRequest(TestCase):
         req = _get_werkzeug_request(path)
         loris_request = webapp.LorisRequest(req, False, None)
         assert loris_request.request_type == "image"
-        assert loris_request.params["format"] == "jpg"
+        assert _image_params(loris_request)["format"] == "jpg"
 
     def test_many_slash_img_request(self) -> None:
         identifier = "1/2/3/4/5/6/7/8/9/xyz"
