@@ -1,7 +1,7 @@
 import json
 import shutil
 import tempfile
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -428,7 +428,7 @@ class TestInfoCache(loris_t.LorisTest):
             expected_path = (
                 Path(self.app.info_cache.root) / expected_path_for_id / unquote(self.test_jp2_color_id) / "info.json"
             )
-            fs_first_time = datetime.fromtimestamp(expected_path.stat().st_mtime, tz=UTC)
+            fs_first_time = datetime.fromtimestamp(expected_path.stat().st_mtime, tz=timezone.utc)
             # Push this entry out of the RAM cache with another
             push_request_uri = "/{}/{}".format(self.test_jp2_gray_id, "info.json")
             self.client.get(push_request_uri)
@@ -436,7 +436,7 @@ class TestInfoCache(loris_t.LorisTest):
             # It should now exist on disk, but not in RAM, so it shouldn't
             # have been rewritten by the second get.
             self.client.get(request_uri)
-            fs_second_time = datetime.fromtimestamp(expected_path.stat().st_mtime, tz=UTC)
+            fs_second_time = datetime.fromtimestamp(expected_path.stat().st_mtime, tz=timezone.utc)
             assert fs_first_time == fs_second_time
 
     def test_can_delete_items_from_infocache(self) -> None:

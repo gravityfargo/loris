@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import errno
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from logging import getLogger
 from os import path
 from pathlib import Path
@@ -105,7 +105,7 @@ class ImageCache:
     def __getitem__(self, image_request: ImageRequest) -> tuple[str, datetime]:
         try:
             cache_fp = self.get_request_cache_path(image_request)
-            last_mod = datetime.fromtimestamp(Path(cache_fp).stat().st_mtime, tz=UTC)
+            last_mod = datetime.fromtimestamp(Path(cache_fp).stat().st_mtime, tz=timezone.utc)
             return (cache_fp, last_mod)
         except OSError as err:
             if err.errno == errno.ENOENT:

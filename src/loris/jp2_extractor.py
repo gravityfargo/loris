@@ -8,6 +8,8 @@ Where appropriate, references are to ISO/IEC 15444-1:2000(E).
 
 """
 
+from __future__ import annotations
+
 import collections
 import logging
 import os

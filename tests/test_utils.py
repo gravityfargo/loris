@@ -53,7 +53,7 @@ class TestSafeRename:
         """
         message = "Exception thrown in utils_t.py for TestRename"
         m = mock.Mock(side_effect=OSError(-1, message))
-        with mock.patch("loris.utils.os.rename", m), pytest.raises(OSError, match=message):
+        with mock.patch.object(Path, "rename", m), pytest.raises(OSError, match=message):
             utils.safe_rename(src, dst)
 
 

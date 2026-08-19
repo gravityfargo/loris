@@ -11,7 +11,7 @@ import logging
 import os
 import re
 import sys
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from decimal import getcontext
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -708,7 +708,7 @@ possible that there was a problem with the source file
             return ServerSideErrorResponse(msg)
         r.content_type = constants.FORMATS_BY_EXTENSION[target_fmt]
         r.status_code = 200
-        r.last_modified = datetime.fromtimestamp(Path(fp).stat().st_ctime, tz=UTC)
+        r.last_modified = datetime.fromtimestamp(Path(fp).stat().st_ctime, tz=timezone.utc)
         r.headers["Content-Length"] = Path(fp).stat().st_size
         self._set_canonical_link(request=request, response=r, image_request=image_request, image_info=info)
         r.response = Path(fp).open("rb")  # noqa: SIM115

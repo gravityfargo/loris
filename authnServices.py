@@ -144,7 +144,9 @@ class AuthNHandler:
         secret = f"{self.cookie_secret}-{origin}"
 
         if self.use_jwt:
-            value["exp"] = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=self.cookie_expiresIn)
+            value["exp"] = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+                seconds=self.cookie_expiresIn
+            )
             print(f"Issuing cookie to origin {origin}, expires at {value['exp']}")
             cookie_value = jwt.encode(value, secret, algorithm="HS256")
         else:
@@ -205,7 +207,9 @@ class AuthNHandler:
             secret = f"{self.token_secret}-{borigin}"
 
             if self.use_jwt and isinstance(token, dict):
-                token["exp"] = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=self.token_expiresIn)
+                token["exp"] = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+                    seconds=self.token_expiresIn
+                )
                 print(f"Issuing token to origin {origin}, expires at {token['exp']}")
                 if self.token_iss:
                     token["iss"] = self.token_iss

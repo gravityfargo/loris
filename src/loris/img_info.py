@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from collections import OrderedDict
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from logging import getLogger
 from math import ceil
 from pathlib import Path
@@ -329,7 +329,7 @@ class InfoCache:
                 else:
                     info.color_profile_bytes = None
 
-                lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=UTC)
+                lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=timezone.utc)
                 info_and_lastmod = (info, lastmod)
                 # into mem:
                 self._set(ident, info, to_fs=False)
@@ -383,7 +383,7 @@ class InfoCache:
         # aka, nothing outside of this class should be using
         # to_fs=False
         if self.size > 0:
-            lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=UTC)
+            lastmod = datetime.fromtimestamp(Path(info_fp).stat().st_mtime, tz=timezone.utc)
             with self._lock:
                 self._dict[ident] = (info, lastmod)
                 while len(self._dict) > self.size:

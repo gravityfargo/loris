@@ -3,7 +3,7 @@ from __future__ import annotations
 from logging import getLogger
 from pathlib import Path
 from shutil import copy
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, NoReturn
 from urllib.parse import unquote
 
 from loris.exceptions import ResolverError
@@ -58,7 +58,7 @@ class SourceImageCachingResolver(_AbstractResolver):
 
         # TODO: This should also check for and cache rules file
 
-    def raise_404_for_ident(self, ident: str) -> Never:
+    def raise_404_for_ident(self, ident: str) -> NoReturn:
         source_fp = self.source_file_path(ident)
         logger.warning("Source image not found at %s for identifier: %s.", source_fp, ident)
         raise ResolverError(f"Source image not found for identifier: {ident}.")
