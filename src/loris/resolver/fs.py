@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, NoReturn
 from urllib.parse import unquote
 
 from loris.exceptions import ResolverError
@@ -26,7 +26,7 @@ class SimpleFSResolver(_AbstractResolver):
         else:
             self.source_roots = [self.config["src_img_root"]]
 
-    def raise_404_for_ident(self, ident: str) -> Never:
+    def raise_404_for_ident(self, ident: str) -> NoReturn:
         message = f"Source image not found for identifier: {ident}."
         raise ResolverError(message)
 

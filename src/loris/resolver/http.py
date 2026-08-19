@@ -5,7 +5,7 @@ from contextlib import closing
 from logging import getLogger
 from os.path import split
 from pathlib import Path
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, NoReturn
 from urllib.parse import unquote
 
 import requests
@@ -142,7 +142,7 @@ class SimpleHTTPResolver(_AbstractResolver):
         ident = unquote(ident)
         return str(Path(self.cache_root) / CacheNamer.cache_directory_name(ident=ident) / ident)
 
-    def raise_404_for_ident(self, ident: str) -> Never:
+    def raise_404_for_ident(self, ident: str) -> NoReturn:
         raise ResolverError(f"Image not found for identifier: {ident!r}.")
 
     def cached_file_for_ident(self, ident: str) -> str | None:

@@ -1,9 +1,10 @@
-Resolving Identifiers
-=====================
+# Resolving Identifiers
 
 ### `SimpleFSResolver`
 
-This supplied implementation just unescapes the identifier and tacks a constant path onto the front. e.g. if `ident = 01%2F02%2F0001.jp2` and in the config file:
+This supplied implementation just unescapes the identifier and tacks a constant
+path onto the front. e.g. if `ident = 01%2F02%2F0001.jp2` and in the config
+file:
 
 ```ini
 [resolver]
@@ -21,7 +22,10 @@ then `app.resolver.resolve(ident)` will return
 
 #### Main Configuration
 
-This supplied implementation allows one to resolve identifiers against a HTTP source. This resolver requires a variable of "cache_root" be specified (the location to locally cache retrieved images) and that either "source_prefix" and/or "uri_resolvable" is configured.
+This supplied implementation allows one to resolve identifiers against a HTTP
+source. This resolver requires a variable of "cache_root" be specified (the
+location to locally cache retrieved images) and that either "source_prefix"
+and/or "uri_resolvable" is configured.
 
 A sample config of this resolver might be:
 
@@ -62,7 +66,11 @@ cache_root='<must be configured>'
 
 #### Required Other Configurations
 
-Additionally, please note the following must also exist if the "enable_caching" is True and be configured to be owned by the loris user. While the cache_root above with the larger derivatives can be on a NAS, these following must likely be stored on the local server file system to avoid problems (they are somewhat small however):
+Additionally, please note the following must also exist if the "enable_caching"
+is True and be configured to be owned by the loris user. While the cache_root
+above with the larger derivatives can be on a NAS, these following must likely
+be stored on the local server file system to avoid problems (they are somewhat
+small however):
 
 ```ini
 [img.ImageCache]
@@ -75,12 +83,15 @@ cache_dp = '/var/cache/loris/info' # rwx
 
 #### Examples in the Wild
 
-[https://www.digitalcommonwealth.org](https://www.digitalcommonwealth.org) - Used for all object images except thumbnails.
+[https://www.digitalcommonwealth.org](https://www.digitalcommonwealth.org) -
+Used for all object images except thumbnails.
 
 ### `Creating Your Own`
 
-See `resolver._AbstractResolver` for details. Note that any properties you add in the `[resolver.Resolver]` section will be in the `self.config` dictionary as long as you subclass `_AbstractResolver`.
+See `resolver._AbstractResolver` for details. Note that any properties you add
+in the `[resolver.Resolver]` section will be in the `self.config` dictionary as
+long as you subclass `_AbstractResolver`.
 
-* * *
+---
 
 Proceed to the [Run `setup.py`](setup.md) or go [Back to README](../README.md)

@@ -1,29 +1,27 @@
-Install on Red Hat (CentOS) 7
-=============================
+# Install on Red Hat (CentOS) 7
 
 Everything here needs to be done as root, so either open a root shell now or
 precede all instructions here with `sudo`.
 
-Install Dependencies
---------------------
+## Install Dependencies
 
- * mod_wsgi for apache
- * python-devel for `pip install Pillow`
- * bzip2 for library installed via Loris' `python setup.py install`
+- mod_wsgi for apache
+- python-devel for `pip install Pillow`
+- bzip2 for library installed via Loris' `python setup.py install`
 
 ```
 yum install git wget mod_wsgi python-devel bzip2
 ```
 
-Install pip
------------
+## Install pip
 
 At this point, you should have a `python2.7` binary in your `$PATH` somewhere
 (probably at `/usr/local/bin/python2.7`). We need to install pip so we can get
 the necessary dependencies for Loris. That's pretty simple: follow the
-instructions on the [pip wesite](http://www.pip-installer.org/en/latest/installing.html).
-Make sure you run the script with the correct Python or pip will install
-packages to the wrong place.
+instructions on the
+[pip wesite](http://www.pip-installer.org/en/latest/installing.html). Make sure
+you run the script with the correct Python or pip will install packages to the
+wrong place.
 
 ```
 cd /opt
@@ -31,11 +29,10 @@ wget https://bootstrap.pypa.io/get-pip.py
 python get-pip.py
 ```
 
-Install image libraries
------------------------
+## Install image libraries
 
-Next you'll need to install all the necessary image libraries so that loris
-will work properly. You can get what you need through yum:
+Next you'll need to install all the necessary image libraries so that loris will
+work properly. You can get what you need through yum:
 
 ```
 yum install libjpeg-turbo libjpeg-turbo-devel \
@@ -44,17 +41,14 @@ yum install libjpeg-turbo libjpeg-turbo-devel \
     libtiff-devel
 ```
 
-
-Install pip dependencies
-------------------------
+## Install pip dependencies
 
 ```
 pip install Werkzeug
 pip install Pillow
 ```
 
-Install Loris
--------------
+## Install Loris
 
 ```
 useradd -d /var/www/loris -s /sbin/false loris
@@ -69,19 +63,17 @@ python setup.py install
 At this point you'll want to go through everything else suggested in the main
 install script: [configuring Apache](apache.md) and whatnot.
 
-After apache is configured, you can test by adding an image to `/usr/local/share/images` and visit a URL like:
+After apache is configured, you can test by adding an image to
+`/usr/local/share/images` and visit a URL like:
 
 `http://{YOUR SERVER NAME}/loris/{YOUR TEST FILE NAME}/full/full/0/default.jpg`
 
+## SELinux module
 
-
-SELinux module
----------------
-
-If SELinux is enabled you will need to create a custom security module that you load into Red Hat to
-allow httpd permissions to write to cache. You'll want to copy this into a
-file called `loris.te` (at any rate, make sure the file name matches the
-module name in the first line).
+If SELinux is enabled you will need to create a custom security module that you
+load into Red Hat to allow httpd permissions to write to cache. You'll want to
+copy this into a file called `loris.te` (at any rate, make sure the file name
+matches the module name in the first line).
 
 ```
 module loris 1.0;
@@ -105,4 +97,4 @@ semodule_package -m loris.mod -o loris.pp   # compile it
 semodule -i loris.pp                              # install it
 ```
 
-If all goes well, everything *should* be working properly!
+If all goes well, everything _should_ be working properly!

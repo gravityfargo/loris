@@ -5,7 +5,7 @@ See https://code.google.com/p/modwsgi/wiki/VirtualEnvironments
 This assumes you'll create virtual environment in a user's home directory, and
 use those environments to store the different dependencies for each version.
 
-The system Python is still used to run WSGI, though it may be possible to use 
+The system Python is still used to run WSGI, though it may be possible to use
 different versions of Python using the `WSGIPythonHome` directive (untested).
 
 ## Basic Setup:
@@ -30,6 +30,7 @@ source bin/activate
 ```
 
 Get the source for the last 1.x.x release
+
 ```
 cd ~/src
 wget https://github.com/pulibrary/loris/archive/1.2.3.tar.gz
@@ -38,7 +39,8 @@ cd ~/src/loris-1.2.3
 pip install -r requirements.txt --use-mirrors
 ```
 
-Configure whatever you need, (_cache directories __SHOULD NOT__ be shared_) then:
+Configure whatever you need, (_cache directories **SHOULD NOT** be shared_)
+then:
 
 ```
 sudo ~/virtualenvs/loris1/bin/python setup.py install
@@ -70,7 +72,6 @@ WSGIProcessGroup loris
 
 You may want to tweak your logging configuration as well!
 
-
 ## For Loris 2
 
 ```
@@ -88,7 +89,8 @@ cd ~/src/loris-2.0.0-alpha2
 pip install -r requirements.txt --use-mirrors
 ```
 
-Configure whatever you need, (_cache directories __SHOULD NOT__ be shared_) then:
+Configure whatever you need, (_cache directories **SHOULD NOT** be shared_)
+then:
 
 ```
 sudo ~/virtualenvs/loris2/bin/python setup.py install
@@ -109,6 +111,7 @@ site.addsitedir('/home/jstroop/virtualenvs/loris2/lib/python2.7/site-packages')
 ```
 
 To the Apache vhost:
+
 ```
 # Loris 2
 AllowEncodedSlashes On
