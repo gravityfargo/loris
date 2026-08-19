@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from loris import loris_exception
+from loris import exceptions
 
 if TYPE_CHECKING:
     from loris.resolver import _AbstractResolver
@@ -35,5 +35,5 @@ class AbstractResolverTest:
         assert ii.src_img_fp == expected_resolved
 
     def test_resolve_exception(self) -> None:
-        with pytest.raises(loris_exception.ResolverError):
+        with pytest.raises(exceptions.ResolverError):
             self.resolver.resolve(cast("Loris", None), self.not_identifier, "")

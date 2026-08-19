@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, BinaryIO
 
 import attr
 
-from loris.loris_exception import LorisError
+from loris.exceptions import JP2ExtractionError
 
 if TYPE_CHECKING:
     from loris.img_info import Profile
@@ -29,10 +29,6 @@ logger = logging.getLogger(__name__)
 class Dimensions:
     height = attr.ib()
     width = attr.ib()
-
-
-class JP2ExtractionError(LorisError):
-    """Raised for errors when extracting data from a JP2 image."""
 
 
 def _parse_length(jp2: BinaryIO, box_name: str) -> int:

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 import responses
 
-from loris.loris_exception import ConfigError, ResolverError
+from loris.exceptions import ConfigError, ResolverError
 from loris.resolver import SimpleHTTPResolver
 
 if TYPE_CHECKING:

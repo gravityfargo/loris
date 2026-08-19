@@ -17,8 +17,8 @@ from loris.authorizer import (
     SingleDegradingAuthorizer,
     _AbstractAuthorizer,
 )
+from loris.exceptions import AuthorizerError, ConfigError
 from loris.img_info import ImageInfo
-from loris.loris_exception import AuthorizerError, ConfigError
 
 if TYPE_CHECKING:
     from werkzeug.wrappers import Request

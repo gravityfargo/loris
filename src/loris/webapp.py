@@ -28,8 +28,7 @@ from werkzeug.http import http_date, parse_date
 from werkzeug.wrappers import Request, Response
 
 from loris import constants, img, transforms
-from loris.img_info import ImageInfo, InfoCache
-from loris.loris_exception import (
+from loris.exceptions import (
     ConfigError,
     IIIFSyntaxError,
     ImageInfoError,
@@ -37,6 +36,7 @@ from loris.loris_exception import (
     ResolverError,
     TransformError,
 )
+from loris.img_info import ImageInfo, InfoCache
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable

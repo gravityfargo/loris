@@ -1,8 +1,3 @@
-"""
-`authorizer` -- Handle authorization of access to content
-=========================================================
-"""
-
 from __future__ import annotations
 
 import base64
@@ -18,160 +13,15 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from .loris_exception import AuthorizerError, ConfigError
+from loris.authorizer.abstract import _AbstractAuthorizer
+from loris.exceptions import AuthorizerError, ConfigError
 
 if TYPE_CHECKING:
     from werkzeug.wrappers import Request
 
-    from .img_info import ImageInfo
+    from loris.img_info import ImageInfo
 
 logger = getLogger(__name__)
-
-
-class _AbstractAuthorizer:
-    def __init__(self, config: dict) -> None:
-        self.config = config
-        self.cookie_name = config.get("cookie_name", "iiif_access_cookie")
-        self.service_template: dict = {
-            "@context": "http://iiif.io/api/auth/1/context.json",
-            "@id": "",
-            "profile": "",
-            "label": "",
-            "header": "",
-            "description": "",
-            "confirmLabel": "",
-            "failureHeader": "",
-            "failureDescription": "",
-            "service": [],
-        }
-
-        self.context = "http://iiif.io/api/auth/1/context.json"
-        self.login_profile = "http://iiif.io/api/auth/1/login"
-        self.clickthrough_profile = "http://iiif.io/api/auth/1/clickthrough"
-        self.kiosk_profile = "http://iiif.io/api/auth/1/kiosk"
-        self.external_profile = "http://iiif.io/api/auth/1/external"
-        self.token_profile = "http://iiif.io/api/auth/1/token"
-
-    def _strip_empty_fields(self, svc: dict) -> None:
-        # dicts are modified in place
-        for k, v in list(svc.items()):
-            if not v:
-                del svc[k]
-
-    def is_protected(self, info: ImageInfo) -> bool:
-        """
-
-        Args:
-            info (ImageInfo):
-                The ImageInfo description of the image
-        Returns:
-            bool
-        """
-        cn = self.__class__.__name__
-        raise NotImplementedError(f"is_protected() not implemented for {cn}")
-
-    def get_services_info(self, info: ImageInfo) -> dict:
-        """
-
-        Args:
-            info (ImageInfo):
-                The ImageInfo description of the image
-        Returns:
-            {"services": {...}}
-        Raises:
-            ResolverError when something goes wrong...
-        """
-        cn = self.__class__.__name__
-        raise NotImplementedError(f"get_services_info() not implemented for {cn}")
-
-    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
-        """
-
-        Args:
-            info (ImageInfo):
-                The ImageInfo description of the image
-            request (Request):
-                The wsgi request object
-        Returns:
-            {"status": "ok / deny / redirect", "location": "uri-to-redirect-to"}
-
-        """
-        cn = self.__class__.__name__
-        raise NotImplementedError(f"is_authorized() not implemented for {cn}")
-
-
-class NullAuthorizer(_AbstractAuthorizer):
-    """
-    Everything is permissible
-    """
-
-    def is_protected(self, info: ImageInfo) -> bool:
-        return False
-
-    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
-        # Should never be called
-        return {"status": "ok"}
-
-    def get_services_info(self, info: ImageInfo) -> dict:
-        # No services needed, return empty dict
-        return {}
-
-
-class NooneAuthorizer(_AbstractAuthorizer):
-    """
-    Everything is forbidden
-    """
-
-    def is_protected(self, info: ImageInfo) -> bool:
-        return True
-
-    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
-        return {"status": "deny"}
-
-    def get_services_info(self, info: ImageInfo) -> dict:
-        tmpl = self.service_template.copy()
-        tmpl["@id"] = "http://.../denied"
-        tmpl["label"] = "Please Go Away"
-        tmpl["profile"] = self.login_profile
-        self._strip_empty_fields(tmpl)
-        token = self.service_template.copy()
-        token["@id"] = "http://.../error_token"
-        token["label"] = "No really, please go away"
-        token["profile"] = self.token_profile
-        self._strip_empty_fields(token)
-        tmpl["service"] = [token]
-        return {"service": tmpl}
-
-
-class SingleDegradingAuthorizer(_AbstractAuthorizer):
-    """
-    Everything degrades to the configured image, except the configured image
-    """
-
-    def __init__(self, config: dict) -> None:
-        super().__init__(config)
-        self.redirect_fp = config.get("redirect_target", "67352ccc-d1b0-11e1-89ae-279075081939.jp2")
-
-    def is_protected(self, info: ImageInfo) -> bool:
-        return not info.src_img_fp.endswith(self.redirect_fp)
-
-    def is_authorized(self, info: ImageInfo, request: Request) -> dict:
-        # Won't be called for the redirect img, as it's not protected
-        return {"status": "redirect", "location": f"{self.redirect_fp}/info.json"}
-
-    def get_services_info(self, info: ImageInfo) -> dict:
-        tmpl = self.service_template.copy()
-        tmpl["@id"] = "http://.../degraded"
-        tmpl["label"] = "Please go over there"
-        tmpl["profile"] = self.login_profile
-        self._strip_empty_fields(tmpl)
-        token = self.service_template.copy()
-        token["@id"] = "http://.../error_token"
-        token["label"] = "No really, please go over there"
-        token["profile"] = self.token_profile
-        self._strip_empty_fields(token)
-        tmpl["service"] = [token]
-        return {"service": tmpl}
 
 
 class RulesAuthorizer(_AbstractAuthorizer):
