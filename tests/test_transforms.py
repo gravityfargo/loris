@@ -116,11 +116,11 @@ class TestAbstractTransformer:
 
     def test_missing_littlecms_with_srgb_conversion_is_configerror(self) -> None:
         try:
-            transforms.has_imagecms = False
+            transforms.abstract.has_imagecms = False
             with pytest.raises(ConfigError) as err:
                 ExampleTransformer(config={"map_profile_to_srgb": True, "srgb_profile_fp": "/home/profiles/srgb.icc"})
         finally:
-            transforms.has_imagecms = True
+            transforms.abstract.has_imagecms = True
         assert "you need to install Pillow with LittleCMS support" in str(err.value)
 
 
