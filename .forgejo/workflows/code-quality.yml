@@ -1,0 +1,28 @@
+name: Lint & Typecheck
+on:
+    workflow_call:
+
+jobs:
+    checks:
+        runs-on: modernleft-general-ci
+        container:
+            volumes:
+                - uv_cache:/opt/uv-cache
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Install dependencies
+              run: uv sync --frozen
+
+            - name: Check the lockfile matches the manifests
+              run: uv lock --check
+
+            - name: Run ruff
+              run: uv run ruff check --no-fix .
+
+            - name: Run ruff format check
+              run: uv run ruff format --check .
+
+            - name: Run mypy
+              run: uv run mypy .

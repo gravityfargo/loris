@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, TomlConf
 from loris.exceptions import ConfigError
 
 CONFIG_PATH_ENV_VAR = "LORIS_CONFIG"
-DEFAULT_CONFIG_PATH = "/etc/loris/config.toml"
+DEFAULT_CONFIG_PATH = ".local/config/config.toml"
 
 
 class LoggingSettings(BaseModel):

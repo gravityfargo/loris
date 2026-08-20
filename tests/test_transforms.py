@@ -302,29 +302,29 @@ class TestPILTransformer(loris_t.LorisTest, ColorConversionMixin, _ResizingTestM
 
     def test_can_request_gif_format(self) -> None:
         ident = self.test_jpeg_id
-        request_path = f"/{ident}/full/full/0/default.gif"
+        request_path = f"/{ident}/full/300,/0/default.gif"
         image = self.request_image_from_client(request_path)
         assert image.format == "GIF"
 
     def test_can_request_webp_format(self) -> None:
         ident = self.test_jpeg_id
-        request_path = f"/{ident}/full/full/0/default.webp"
+        request_path = f"/{ident}/full/300,/0/default.webp"
         image = self.request_image_from_client(request_path)
         assert image.format == "WEBP"
 
     def test_can_request_tif_format(self) -> None:
         ident = self.test_jpeg_id
-        request_path = f"/{ident}/full/full/0/default.tif"
+        request_path = f"/{ident}/full/300,/0/default.tif"
         image = self.request_image_from_client(request_path)
         assert image.format == "TIFF"
 
     def test_convert_to_bitonal_with_rotation_is_mode_la(self) -> None:
-        request_path = f"/{self.ident}/full/full/45/bitonal.png"
+        request_path = f"/{self.ident}/full/300,/45/bitonal.png"
         image = self.request_image_from_client(request_path)
         assert image.mode == "LA"
 
     def test_convert_to_gray_with_rotation_is_mode_la(self) -> None:
-        request_path = f"/{self.ident}/full/full/45/gray.png"
+        request_path = f"/{self.ident}/full/300,/45/gray.png"
         image = self.request_image_from_client(request_path)
         assert image.mode == "LA"
 

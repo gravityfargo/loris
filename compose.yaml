@@ -2,24 +2,11 @@ name: loris-dev
 
 services:
     loris:
-        image: loris-dev:local
-        build:
-            context: .
-            args:
-                UID: ${UID:-1000}
-                GID: ${GID:-1000}
-        init: true
-        stdin_open: true
-        tty: true
+        image: code.modernleft.org/gravityfargo/loris-ci:0.1.0
         networks:
             - default
         volumes:
-            - ./.local/etc:/etc/loris
-            - ./.local/cache:/var/cache/loris
-            - ./.local/log:/var/log/loris
-            - ./.local/www:/var/www/loris
-            - ./.local/tmp:/tmp/loris
-            - ./.local/images:/usr/local/share/images
+            - .:/app
 
 networks:
     default:

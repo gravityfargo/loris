@@ -52,4 +52,4 @@ kdu_expand = "bin/Linux/x86_64/kdu_expand"
 kdu_libs = "lib/Linux/x86_64"
 num_threads = "4"
 map_profile_to_srgb = false
-opj_decompress = "/usr/bin/opj_decompress"
+opj_decompress = "opj_decompress"

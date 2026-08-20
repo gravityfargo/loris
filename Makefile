@@ -1,17 +1,10 @@
-export COMPOSE_DOCKER_CLI_BUILD=1
-export BUILDKIT_PROGRESS=plain
+.PHONY: pull pre-commit lint format typecheck test clean
 
-.PHONY: build run test-docker pre-commit lint format typecheck test clean
+.local:
+	mkdir --parents .local/config .local/cache/img .local/cache/info .local/log .local/tmp/jp2
 
-build:
-	mkdir --parents .local/etc .local/cache/img .local/cache/info .local/log .local/www .local/tmp/jp2 .local/images
-	docker compose build
-
-run:
-	docker compose run --rm loris
-
-test-docker:
-	docker compose run --rm loris uv run pytest -v
+pull:
+	docker compose pull
 
 pre-commit: lint format typecheck test
 
@@ -25,8 +18,8 @@ format:
 typecheck:
 	uv run mypy .
 
-test:
-	uv run pytest
+test: .local
+	docker compose run --rm loris uv run pytest -v
 
 clean:
 	rm --recursive --force .venv .ruff_cache .mypy_cache .pytest_cache .hypothesis .coverage coverage.xml htmlcov dist build wheels *.egg-info
