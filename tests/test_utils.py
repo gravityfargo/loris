@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
     from py.path import local
 
-from loris import utils
+from loris.utils import safe_rename, symlink
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ class TestSafeRename:
         assert Path(src).exists()
         assert not Path(dst).exists()
 
-        utils.safe_rename(src, dst)
+        safe_rename(src, dst)
 
         assert not Path(src).exists()
         assert Path(dst).exists()
@@ -54,7 +54,7 @@ class TestSafeRename:
         message = "Exception thrown in utils_t.py for TestRename"
         m = mock.Mock(side_effect=OSError(-1, message))
         with mock.patch.object(Path, "rename", m), pytest.raises(OSError, match=message):
-            utils.safe_rename(src, dst)
+            safe_rename(src, dst)
 
 
 @pytest.fixture
@@ -74,16 +74,16 @@ class TestSymlink:
 
     def test_creates_symlink(self, symlink_src: str, tmpdir: local) -> None:
         dst = str(tmpdir.join("foo"))
-        utils.symlink(symlink_src, dst)
+        symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
 
     def test_creates_intermediate_directories(self, symlink_src: str, tmpdir: local) -> None:
         dst = str(tmpdir.join("foo/bar/baz"))
-        utils.symlink(symlink_src, dst)
+        symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
 
     def test_circular_symlink_is_ignored(self, symlink_src: str) -> None:
-        utils.symlink(symlink_src, symlink_src)
+        symlink(symlink_src, symlink_src)
         assert Path(symlink_src).is_file()
 
     def test_old_symlink_is_replaced(self, symlink_src: str, tmpdir: local) -> None:
@@ -93,6 +93,6 @@ class TestSymlink:
 
         # Now create a symlink to dst, and check it's become a symlink, and
         # the old contents are gone
-        utils.symlink(symlink_src, dst)
+        symlink(symlink_src, dst)
         self._assert_is_symlink(symlink_src, dst)
         assert Path(dst).read_bytes() != b"I am the old file"
