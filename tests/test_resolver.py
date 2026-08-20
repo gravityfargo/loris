@@ -62,7 +62,7 @@ class TestSimpleFSResolver(loris_t.LorisTest):
     def test_configured_resolver(self) -> None:
         expected_path = self.test_jp2_color_fp
         ii = self.app.resolver.resolve(self.app, self.test_jp2_color_id, "")
-        assert expected_path == ii.src_img_fp
+        assert Path(expected_path).resolve() == Path(ii.src_img_fp).resolve()
         assert ii.src_format == "jp2"
         assert Path(ii.src_img_fp).is_file()
 

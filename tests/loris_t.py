@@ -157,6 +157,7 @@ class LorisTest(unittest.TestCase):
             self.app.app_configs["img.ImageCache"]["cache_dp"],
             self.app.app_configs["img_info.InfoCache"]["cache_dp"],
             self.app.tmp_dp,
+            self.app.app_configs["transforms"]["jp2"]["tmp_dp"],
         )
         for dp in dps:
             if Path(dp).exists():
@@ -167,8 +168,8 @@ class LorisTest(unittest.TestCase):
                     else:  # TODO: make sure this covers symlinks
                         p.unlink()
                         logger.debug("Removed %s", p)
-                rmtree(dp)
-                logger.debug("Removed %s", dp)
+        for dp in dps:
+            Path(dp).mkdir(parents=True, exist_ok=True)
 
     def request_image_from_client(self, request_path: str) -> Image:
         resp = self.client.get(request_path)

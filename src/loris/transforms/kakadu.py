@@ -19,9 +19,9 @@ logger = getLogger(__name__)
 
 class KakaduJP2Transformer(_AbstractJP2Transformer):
     def __init__(self, config: dict) -> None:
-        self.kdu_expand = config["kdu_expand"]
+        self.kdu_expand = str(config["kdu_expand"])
         self.num_threads = config["num_threads"]
-        self.env = {"LD_LIBRARY_PATH": config["kdu_libs"], "PATH": config["kdu_expand"]}
+        self.env = {"LD_LIBRARY_PATH": str(config["kdu_libs"]), "PATH": self.kdu_expand}
         super().__init__(config)
 
     @staticmethod

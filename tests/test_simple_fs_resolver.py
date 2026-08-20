@@ -23,17 +23,6 @@ class SimpleFSResolverTest(AbstractResolverTest, unittest.TestCase):
         self.resolver = resolver.SimpleFSResolver(single_config)
 
 
-class ExtensionNormalizingFSResolverTest(SimpleFSResolverTest):
-    """The ExtensionNormalizingFSResolver is deprecated - see note in loris/resolvers.py."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        single_config = {
-            "src_img_root": self.img_dir,
-        }
-        self.resolver = resolver.ExtensionNormalizingFSResolver(single_config)
-
-
 class MultiSourceSimpleFSResolverTest(SimpleFSResolverTest):
     def setUp(self) -> None:
         super().setUp()

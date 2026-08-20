@@ -4,7 +4,7 @@ export BUILDKIT_PROGRESS=plain
 .PHONY: build run test-docker pre-commit lint format typecheck test clean
 
 build:
-	mkdir --parents .local/etc .local/cache .local/log .local/www .local/tmp .local/images
+	mkdir --parents .local/etc .local/cache/img .local/cache/info .local/log .local/www .local/tmp/jp2 .local/images
 	docker compose build
 
 run:

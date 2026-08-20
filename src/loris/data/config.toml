@@ -1,0 +1,55 @@
+tmp_dp = ".local/tmp"
+www_dp = "src/loris/data/www"
+run_as_user = "loris"
+run_as_group = "loris"
+enable_caching = true
+redirect_canonical_image_request = false
+redirect_id_slash_to_info = true
+max_size_above_full = 200
+
+[logging]
+log_to = "console"
+log_level = "DEBUG"
+log_dir = ".local/log"
+max_size = 5242880
+max_backups = 5
+format = "%(asctime)s (%(name)s) [%(levelname)s]: %(message)s"
+
+[resolver]
+impl = "loris.resolver.SimpleFSResolver"
+src_img_root = "tests/img"
+
+[authorizer]
+impl = "loris.authorizer.RulesAuthorizer"
+cookie_secret = "4rakTQJDyhaYgoew802q78pNnsXR7ClvbYtAF1YC87o"
+token_secret = "hyQijpEEe9z1OB9NOkHvmSA4lC1B4lu1n80bKNx0Uz0="
+roles_key = "roles"
+id_key = "sub"
+
+[img_cache]
+cache_dp = ".local/cache/img"
+
+[info_cache]
+cache_dp = ".local/cache/info"
+
+[transforms]
+dither_bitonal_images = false
+target_formats = ["jpg", "png", "gif", "webp", "tif"]
+
+[transforms.jpg]
+impl = "JPGTransformer"
+
+[transforms.tif]
+impl = "TIFTransformer"
+
+[transforms.png]
+impl = "PNGTransformer"
+
+[transforms.jp2]
+impl = "KakaduJP2Transformer"
+tmp_dp = ".local/tmp/jp2"
+kdu_expand = "bin/Linux/x86_64/kdu_expand"
+kdu_libs = "lib/Linux/x86_64"
+num_threads = "4"
+map_profile_to_srgb = false
+opj_decompress = "/usr/bin/opj_decompress"

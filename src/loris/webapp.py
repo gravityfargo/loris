@@ -7,13 +7,11 @@ Implements IIIF 2.0 <http://iiif.io/api/image/2.0/> level 2
 
 from __future__ import annotations
 
-import logging
 import os
 import re
 import sys
 from datetime import datetime, timezone
 from decimal import getcontext
-from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from subprocess import CalledProcessError
 from tempfile import NamedTemporaryFile
@@ -28,6 +26,7 @@ from werkzeug.http import http_date, parse_date
 from werkzeug.wrappers import Request, Response
 
 from loris import constants, img, transforms
+from loris.config import CONFIG_PATH_ENV_VAR, LoggingSettings, Settings
 from loris.exceptions import (
     ConfigError,
     IIIFSyntaxError,
@@ -37,6 +36,7 @@ from loris.exceptions import (
     TransformError,
 )
 from loris.img_info import ImageInfo, InfoCache
+from loris.logging import setup_logging
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -48,148 +48,36 @@ if TYPE_CHECKING:
 getcontext().prec = 25  # Decimal precision. This should be plenty.
 
 
-def get_debug_config(debug_jp2_transformer: str) -> ConfigObj:
-    # change a few things, read the config and set up logging
-    project_dp = Path(__file__).resolve().parents[2]
-    data_directory = Path(__file__).resolve().parent / "data"
-    config_file_path = str(data_directory / "loris.conf")
-
-    config = read_config(config_file_path)
-
-    config["logging"]["log_to"] = "console"
-    config["logging"]["log_level"] = "DEBUG"
-
-    # override some stuff to look at relative or tmp directories.
-    config["loris.Loris"]["www_dp"] = str(data_directory / "www")
-    config["loris.Loris"]["tmp_dp"] = "/tmp/loris/tmp"
-    config["loris.Loris"]["enable_caching"] = True
-    config["img.ImageCache"]["cache_dp"] = "/tmp/loris/cache/img"
-    config["img_info.InfoCache"]["cache_dp"] = "/tmp/loris/cache/info"
-    config["resolver"]["impl"] = "loris.resolver.SimpleFSResolver"
-    config["resolver"]["src_img_root"] = str(project_dp / "tests" / "img")
-    config["transforms"]["target_formats"] = ["jpg", "png", "gif", "webp", "tif"]
+def get_debug_config(debug_jp2_transformer: str = "kdu") -> ConfigObj:
+    os.environ.setdefault(CONFIG_PATH_ENV_VAR, str(Path(__file__).resolve().parent / "data" / "config.toml"))
+    settings = Settings()
 
     if debug_jp2_transformer == "opj":
-        config["transforms"]["jp2"]["impl"] = "OPJJP2Transformer"
-        config["transforms"]["jp2"]["opj_decompress"] = "/usr/bin/opj_decompress"
-    elif debug_jp2_transformer == "kdu":
-        from loris.transforms import KakaduJP2Transformer
-
-        config["transforms"]["jp2"]["impl"] = "KakaduJP2Transformer"
-        kdu_expand = KakaduJP2Transformer.local_kdu_expand_path()
-        config["transforms"]["jp2"]["kdu_expand"] = str(project_dp / kdu_expand)
-        libkdu_dir = KakaduJP2Transformer.local_libkdu_dir()
-        config["transforms"]["jp2"]["kdu_libs"] = str(project_dp / libkdu_dir)
-    else:
+        settings.transforms.jp2.impl = "OPJJP2Transformer"
+    elif debug_jp2_transformer != "kdu":
         raise ConfigError(f"Unrecognized debug JP2 transformer: {debug_jp2_transformer!r}")
 
-    config["authorizer"] = {
-        "impl": "loris.authorizer.RulesAuthorizer",
-        "cookie_secret": b"4rakTQJDyhaYgoew802q78pNnsXR7ClvbYtAF1YC87o",
-        "token_secret": b"hyQijpEEe9z1OB9NOkHvmSA4lC1B4lu1n80bKNx0Uz0=",
-        "roles_key": "roles",
-        "id_key": "sub",
-    }
+    sections = {"logging", "resolver", "authorizer", "img_cache", "info_cache", "transforms"}
+    config = ConfigObj(
+        {
+            "loris.Loris": settings.model_dump(exclude=sections, exclude_none=True),
+            "logging": settings.logging.model_dump(exclude_none=True),
+            "resolver": settings.resolver.model_dump(exclude_none=True),
+            "img.ImageCache": settings.img_cache.model_dump(exclude_none=True),
+            "img_info.InfoCache": settings.info_cache.model_dump(exclude_none=True),
+            "transforms": settings.transforms.model_dump(exclude_none=True),
+        },
+        interpolation=False,
+    )
+
+    if settings.authorizer is not None:
+        config["authorizer"] = settings.authorizer.model_dump(exclude_none=True)
 
     return config
 
 
-def create_app(debug: bool = False, debug_jp2_transformer: str = "kdu", config_file_path: str = "") -> Loris:
-    config = get_debug_config(debug_jp2_transformer) if debug else read_config(config_file_path)
-
-    return Loris(config)
-
-
-def read_config(config_file_path: str) -> ConfigObj:
-    config = ConfigObj(config_file_path, unrepr=True, interpolation="template")
-    # add the OS environment variables as the DEFAULT section to support
-    # interpolating their values into other keys
-    # make a copy of the os.environ dictionary so that the config object can't
-    # inadvertently modify the environment
-    config["DEFAULT"] = {key: val for (key, val) in os.environ.items() if key not in ("PS1")}
-    return config
-
-
-def _validate_logging_config(config: dict) -> None:
-    """
-    Validate the logging config before setting up a logger.
-    """
-    mandatory_keys = ["log_to", "log_level", "format"]
-    missing_keys = [key for key in mandatory_keys if key not in config]
-
-    if missing_keys:
-        raise ConfigError("Missing mandatory logging parameters: {!r}".format(",".join(missing_keys)))
-
-    if config["log_to"] not in ("file", "console"):
-        raise ConfigError("logging.log_to={!r}, expected one of file/console".format(config["log_to"]))
-
-    if config["log_to"] == "file":
-        mandatory_keys = ["log_dir", "max_size", "max_backups"]
-        missing_keys = []
-        for key in mandatory_keys:
-            if key not in config:
-                missing_keys.append(key)
-
-        if missing_keys:
-            raise ConfigError(
-                "When log_to=file, the following parameters are required: {!r}".format(",".join(missing_keys))
-            )
-
-
-def configure_logging(config: dict) -> logging.Logger:
-    _validate_logging_config(config)
-
-    logger = logging.getLogger()
-
-    try:
-        logger.setLevel(config["log_level"])
-    except ValueError:
-        logger.setLevel(logging.DEBUG)
-
-    formatter = logging.Formatter(fmt=config["format"])
-
-    if not getattr(logger, "handler_set", None):
-        if config["log_to"] == "file":
-            fp = "{}.log".format(Path(config["log_dir"]) / "loris")
-            handler = RotatingFileHandler(
-                fp, maxBytes=config["max_size"], backupCount=config["max_backups"], delay=True
-            )
-            handler.setFormatter(formatter)
-            logger.addHandler(handler)
-        elif config["log_to"] == "console":
-            from sys import __stderr__, __stdout__
-
-            # STDERR
-            err_handler = logging.StreamHandler(__stderr__)
-            err_handler.addFilter(StdErrFilter())
-            err_handler.setFormatter(formatter)
-            logger.addHandler(err_handler)
-
-            # STDOUT
-            out_handler = logging.StreamHandler(__stdout__)
-            out_handler.addFilter(StdOutFilter())
-            out_handler.setFormatter(formatter)
-            logger.addHandler(out_handler)
-        else:
-            # This should be protected by ``_validate_logging_config()``.
-            raise AssertionError("Should not be reachable")
-
-        logger.handler_set = True  # type: ignore[attr-defined]
-    return logger
-
-
-class StdErrFilter(logging.Filter):
-    """Logging filter for stderr"""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        return record.levelno >= 30
-
-
-class StdOutFilter(logging.Filter):
-    """Logging filter for stdout"""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        return record.levelno <= 20
+def create_app(debug_jp2_transformer: str = "kdu") -> Loris:
+    return Loris(get_debug_config(debug_jp2_transformer))
 
 
 class LorisResponse(Response):
@@ -341,11 +229,10 @@ class Loris:
         """The WSGI Application.
         Args:
             app_configs ({}):
-                A dictionary of dictionaries that represents the loris.conf
-                file.
+                A dictionary of dictionaries that represents the config file.
         """
         self.app_configs = app_configs
-        self.logger = configure_logging(app_configs["logging"])
+        self.logger = setup_logging(LoggingSettings(**app_configs["logging"]))
         self.logger.debug("Loris initialized with these settings:")
         for key in self.app_configs:
             for sub_key in self.app_configs[key]:
@@ -757,7 +644,7 @@ if __name__ == "__main__":
 
     sys.path.append(str(project_dp))  # to find any local resolvers
 
-    app = create_app(debug=True)  # or 'opj'
+    app = create_app()  # or 'opj'
 
     run_simple("localhost", 5004, app, use_debugger=True, use_reloader=True)
     # To debug ssl:
